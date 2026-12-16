@@ -1,40 +1,20 @@
+import { Page, Tab, sections } from "./navigation";
+import {
+  linkInfo,
+  hasIntent,
+  linkProblem,
+  pauseLink,
+  disconnectLink,
+  sameLink,
+} from "./workbook-state";
 import { About } from "./about";
 import { FileSpreadsheet, BookOpen, History, BadgeCheck } from "lucide-react";
-const sections = [
-  "Excel & SharePoint",
-  "OneDrive setup",
-  "Local update history",
-  "About & licence",
-];
 const symbols = [FileSpreadsheet, BookOpen, History, BadgeCheck];
 import React, { useState } from "react";
 import type { Data } from "./app";
 import { digest } from "./excel-copy";
 
 const invoke = (window as any).__TAURI__?.core.invoke;
-export function linkInfo() {
-  try {
-    const file = JSON.parse(localStorage.getItem("autoWorkbook") || "null");
-    if (
-      typeof file?.target === "string" &&
-      file.target.toLowerCase().endsWith(".xlsx") &&
-      /^[a-f0-9]{64}$/.test(file.hash)
-    )
-      return file as { target: string; hash: string };
-  } catch {}
-  return null;
-}
-export function connectionStatus(pending: number) {
-  if (localStorage.getItem("writeIntent")) return "Verification needed";
-  if (
-    localStorage.getItem("linkIssue") ||
-    (localStorage.getItem("autoWorkbook") && !linkInfo())
-  )
-    return "Check workbook";
-  if (pending)
-    return pending + " pending · " + (linkInfo() ? "linked" : "unlinked");
-  return linkInfo() ? "Workbook linked" : "Disconnected";
-}
 const steps = [
   [
     "Sign in to OneDrive",
@@ -94,7 +74,7 @@ export function Connections({
     localStorage.setupStep = String(i);
   }
   async function check(action: "test" | "folder" | "open") {
-    if (!file || busy || localStorage.writeIntent) return;
+    if (!file || busy || hasIntent()) return;
     lock(true);
     say("Checking the local file…");
     try {
@@ -103,11 +83,7 @@ export function Connections({
           target: file.target,
         });
         const hash = await digest(new Uint8Array(raw));
-        if (
-          linkInfo()?.hash !== file.hash ||
-          linkInfo()?.target !== file.target
-        )
-          return say("Link changed. Test again.");
+        if (!sameLink(file)) return say("Link changed. Test again.");
         if (hash !== file.hash)
           throw Error("Workbook changed outside CaseFlow.");
         localStorage.removeItem("linkIssue");
@@ -126,13 +102,7 @@ export function Connections({
         );
       }
     } catch (err) {
-      if (
-        action === "test" &&
-        linkInfo()?.target === file.target &&
-        linkInfo()?.hash === file.hash
-      ) {
-        localStorage.removeItem("autoWorkbook");
-        localStorage.linkIssue = "1";
+      if (action === "test" && pauseLink(file)) {
         say(
           "Updates paused. " +
             String(err) +
@@ -162,11 +132,11 @@ export function Connections({
           );
         })}
       </nav>
-      {tab === 3 ? (
+      {tab === Tab.about ? (
         <About device={device} />
       ) : (
         <section className="connection">
-          {tab === 0 && (
+          {tab === Tab.connection && (
             <>
               <small>WORKBOOK SETTINGS</small>
               <h2>Workbook connection</h2>
@@ -196,8 +166,8 @@ export function Connections({
                   unencrypted.
                 </p>
               )}
-              {localStorage.writeIntent ? (
-                <button onClick={() => go(8)}>
+              {hasIntent() ? (
+                <button onClick={() => go(Page.excel)}>
                   Verify previous write in Excel copy
                 </button>
               ) : file ? (
@@ -219,8 +189,7 @@ export function Connections({
                   <button
                     disabled={busy}
                     onClick={() => {
-                      localStorage.removeItem("autoWorkbook");
-                      localStorage.removeItem("linkIssue");
+                      disconnectLink();
                       say(
                         "Automatic updates off. OneDrive settings are unchanged.",
                       );
@@ -231,13 +200,13 @@ export function Connections({
                   </button>
                 </div>
               ) : (
-                <button className="primary" onClick={() => go(8)}>
+                <button className="primary" onClick={() => go(Page.excel)}>
                   Connect workbook
                 </button>
               )}
               <p role="status">
                 {message ||
-                  (localStorage.linkIssue
+                  (linkProblem()
                     ? "Automatic updates paused. Compare the latest workbook to reconnect."
                     : "")}
               </p>
@@ -247,7 +216,9 @@ export function Connections({
                   <br />
                   Follow six steps to connect a shared workbook on Windows.
                 </div>
-                <button onClick={() => navigate(1)}>View setup guide</button>
+                <button onClick={() => navigate(Tab.setup)}>
+                  View setup guide
+                </button>
               </div>
               <p>
                 On Mac or in browser preview, use Excel copy to compare and save
@@ -255,7 +226,7 @@ export function Connections({
               </p>
             </>
           )}
-          {tab === 1 && (
+          {tab === Tab.setup && (
             <>
               <small>WINDOWS · GUIDED SETUP</small>
               <h2>Connect your SharePoint workbook</h2>
@@ -286,7 +257,7 @@ export function Connections({
                   <button
                     onClick={() => {
                       jump(4);
-                      go(6);
+                      go(Page.importExcel);
                     }}
                   >
                     Go to Excel import
@@ -296,14 +267,17 @@ export function Connections({
                   <button
                     onClick={() => {
                       jump(5);
-                      go(8);
+                      go(Page.excel);
                     }}
                   >
                     Compare in Excel copy
                   </button>
                 )}
                 {step === 5 && (
-                  <button className="primary" onClick={() => navigate(0)}>
+                  <button
+                    className="primary"
+                    onClick={() => navigate(Tab.connection)}
+                  >
                     View connection
                   </button>
                 )}
@@ -316,7 +290,7 @@ export function Connections({
               </div>
             </>
           )}
-          {tab === 2 && (
+          {tab === Tab.history && (
             <>
               <small>RECOVERY</small>
               <h2>Workbook replacements</h2>
@@ -336,7 +310,9 @@ export function Connections({
                   Backup · {r.backup}
                 </p>
               ))}
-              <button onClick={() => go(8)}>Review export queue</button>
+              <button onClick={() => go(Page.excel)}>
+                Review export queue
+              </button>
             </>
           )}
         </section>

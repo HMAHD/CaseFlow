@@ -1,5 +1,7 @@
 # CaseFlow 1.0.0 · Personal Edition
 
+Open **Shortcuts** for keyboard commands. Use Ctrl + K to find a case and Ctrl + S to save the open case (Command on Mac). Per-case Excel indicators show pending edits, separate copies and local writes. Verify cloud delivery in SharePoint.
+
 Use **Settings → OneDrive setup** for the six-step walkthrough. **Excel & SharePoint** tests the approved local file. Confirm cloud delivery in SharePoint. **Local update history** lists recent replacements and recovery paths. Find your licence under **About & licence**.
 
 [Illustrated practice guide](https://github.com/HMAHD/CaseFlow/blob/main/docs/CaseFlow-1.0.0-User-Guide.pdf)

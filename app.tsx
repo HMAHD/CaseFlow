@@ -1,4 +1,17 @@
-import { Connections, connectionStatus } from "./connections";
+import { pages, Page, Tab } from "./navigation";
+import { Keyboard } from "lucide-react";
+import { ShortcutHelp, useShortcuts } from "./shortcuts";
+import {
+  connectionStatus,
+  hasIntent,
+  caseStatus,
+  needsReview,
+  linkInfo,
+  disconnectLink,
+  pauseLink,
+  queueAfterEdit,
+} from "./workbook-state";
+import { Connections } from "./connections";
 import { Actions, Exports, type Action } from "./meeting";
 import { Executive } from "./summary";
 import { record } from "./storage";
@@ -31,7 +44,7 @@ const icons = [
   FileUp,
   Settings,
 ];
-import { ExcelCopy, autoUpdate } from "./excel-copy";
+import { ExcelCopy, autoUpdate, workbookFields } from "./excel-copy";
 import { Recovery } from "./recovery";
 import {
   caseKey,
@@ -50,18 +63,6 @@ const states = [
   "Completed",
   "On hold",
   "Cancelled",
-];
-const pages = [
-  "Overview",
-  "All cases",
-  "Friday review",
-  "Archive",
-  "Customers",
-  "Change requests",
-  "Excel import",
-  "Backup & restore",
-  "Excel copy",
-  "Settings",
 ];
 const key = "caseflow-preview-v1";
 
@@ -255,7 +256,8 @@ function App({
       await persist(value);
       latest.current = value;
       set(value);
-      if (invoke && pair && localStorage.getItem("autoWorkbook")) {
+      const approved = linkInfo();
+      if (invoke && pair && approved) {
         try {
           await autoUpdate(value, pair[0], pair[1], async (next) => {
             await persist(next);
@@ -266,10 +268,11 @@ function App({
             "Local workbook updated. Check OneDrive and SharePoint delivery.",
           );
         } catch (err) {
-          localStorage.removeItem("autoWorkbook");
-          localStorage.linkIssue = "1";
+          const paused = pauseLink(approved);
           notice(
-            "Case saved. Automatic updates paused. Open Excel copy. " +
+            (paused
+              ? "Case saved. Automatic updates paused. Open Excel copy. "
+              : "Case saved. Workbook link changed. Check Excel copy. ") +
               String(err),
           );
         }
@@ -283,12 +286,12 @@ function App({
       lock(false);
     }
   }
-  const [initialTab, setInitialTab] = useState(0);
+  const [initialTab, setInitialTab] = useState(Tab.connection);
   const [visit, revisit] = React.useReducer((n) => n + 1, 0);
 
-  function go(i: number, status = "", tab = 0) {
+  function go(i: number, status = "", tab = Tab.connection) {
     if (saving.current || workingExcel) return;
-    if (i === 9) revisit();
+    if (i === Page.settings) revisit();
     setInitialTab(tab);
     window.scrollTo(0, 0);
 
@@ -402,9 +405,13 @@ function App({
         .includes(search.toLowerCase()),
   );
   const pending = data.rows.filter((x) =>
-    ["Pending", "Failed"].includes(data.queue?.[caseKey(x)] || ""),
+    needsReview(data.queue?.[caseKey(x)]),
   ).length;
-  const statusText = connectionStatus(pending);
+  const statusText = workingExcel
+    ? "Working with Excel…"
+    : busy
+      ? "Saving…"
+      : connectionStatus(pending);
   const weekly = page === 2 || !!archive;
   const done = rows.filter(
     (x) =>
@@ -486,6 +493,40 @@ function App({
       grouped.get(b)!.date.localeCompare(grouped.get(a)!.date) ||
       a.localeCompare(b),
   );
+  const [help, setHelp] = useState(false);
+  const findRef = React.useRef<HTMLInputElement>(null);
+  const newRef = React.useRef<HTMLButtonElement>(null);
+  const editorRef = React.useRef<HTMLFormElement>(null);
+  useShortcuts((key) => {
+    if (busy || workingExcel) return;
+    if (key === "/") {
+      setHelp(!help);
+      return;
+    }
+    if (key === "s") {
+      editorRef.current?.requestSubmit();
+      return;
+    }
+    if (key === "enter") {
+      newRef.current?.click();
+      return;
+    }
+    if (key === "k") {
+      go(Page.cases);
+      requestAnimationFrame(() => findRef.current?.focus());
+    }
+  });
+  React.useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (
+        !event.key ||
+        ["writeIntent", "autoWorkbook", "linkIssue"].includes(event.key)
+      )
+        refresh();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const high = open.filter((x) => x.priority === "High").length;
   return (
     <>
@@ -540,14 +581,16 @@ function App({
               "aria-hidden": true,
             })}
             {!compact && name}
-            {i === 8 && pending > 0 ? <sup data-count={pending} /> : null}
+            {i === Page.excel && pending > 0 ? (
+              <sup data-count={pending} />
+            ) : null}
           </button>
         ))}
         <button
           className="linkState"
           title={statusText + " · Excel & SharePoint settings"}
           aria-label={"Workbook status · " + statusText}
-          onClick={() => go(9)}
+          onClick={() => go(Page.settings)}
         >
           <i
             className={
@@ -558,7 +601,15 @@ function App({
                   : "check"
             }
           />
-          {!compact && statusText}
+          {!compact && <span role="status">{statusText}</span>}
+        </button>
+        <button
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts"
+          onClick={() => setHelp(true)}
+        >
+          <Keyboard size={18} />
+          {!compact && "Shortcuts"}
         </button>
         <footer>{invoke ? "SQLite · Personal" : "Browser · Preview"}</footer>
       </aside>
@@ -575,7 +626,7 @@ function App({
             }
           />
         )}
-        {localStorage.getItem("writeIntent") && page !== 8 && (
+        {hasIntent() && page !== Page.excel && (
           <section role="alert">
             An Excel update needs verification. Open Excel copy and check the
             workbook before retrying.
@@ -597,7 +648,7 @@ function App({
             <button
               className="quick"
               title="Scan every customer sheet in one workbook"
-              onClick={() => go(6)}
+              onClick={() => go(Page.importExcel)}
             >
               Import Excel
             </button>
@@ -605,6 +656,8 @@ function App({
           {page < 2 || page === 5 ? (
             <button
               className="primary"
+              ref={newRef}
+              aria-keyshortcuts="Control+Enter Meta+Enter"
               onClick={() => (
                 (original.current = null),
                 openEditor({
@@ -661,24 +714,21 @@ function App({
             </button>
           </section>
         )}
-        {page === 0 &&
-          invoke &&
-          !data.rows.length &&
-          !localStorage.getItem("autoWorkbook") && (
-            <section className="picker">
-              <div>
-                <h2>Set up your workbook</h2>Start with OneDrive and a practice
-                copy.
-              </div>
-              <button onClick={() => go(9, "", 1)}>
-                Set up Excel &amp; SharePoint
-              </button>
-            </section>
-          )}
-        <div hidden={page !== 6}>
+        {page === 0 && invoke && !data.rows.length && !linkInfo() && (
+          <section className="picker">
+            <div>
+              <h2>Set up your workbook</h2>Start with OneDrive and a practice
+              copy.
+            </div>
+            <button onClick={() => go(Page.settings, "", Tab.setup)}>
+              Set up Excel &amp; SharePoint
+            </button>
+          </section>
+        )}
+        <div hidden={page !== Page.importExcel}>
           <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
-        {page === 9 ? (
+        {page === Page.settings ? (
           <Connections
             key={visit}
             initialTab={initialTab}
@@ -688,7 +738,7 @@ function App({
             go={go}
             refresh={refresh}
           />
-        ) : page === 8 ? (
+        ) : page === Page.excel ? (
           <ExcelCopy
             onBusy={excelBusy}
             refresh={refresh}
@@ -710,8 +760,7 @@ function App({
                   "Restored. Clear the old import review before importing.",
                 );
               }
-              localStorage.removeItem("autoWorkbook");
-              localStorage.removeItem("linkIssue");
+              disconnectLink();
               localStorage.removeItem("setupStep");
               notice("");
               localStorage.removeItem("caseView");
@@ -734,7 +783,7 @@ function App({
             save={save}
             busy={busy}
             show={(c) => {
-              go(1);
+              go(Page.cases);
               remember(c);
               choose(c);
             }}
@@ -998,6 +1047,9 @@ function App({
               {page === 1 && (
                 <>
                   <input
+                    ref={findRef}
+                    aria-label="Search cases"
+                    aria-keyshortcuts="Control+k Meta+k"
                     placeholder="Search cases…"
                     value={search}
                     onChange={(ev) => q(ev.target.value)}
@@ -1067,7 +1119,7 @@ function App({
                     )}
                     <button
                       onClick={() => {
-                        go(1);
+                        go(Page.cases);
                         sort({ field: "", direction: 1 });
                       }}
                     >
@@ -1159,6 +1211,19 @@ function App({
                     >
                       <td>
                         <button disabled={!!archive}>{x.id}</button>
+                        {!archive && (
+                          <div
+                            className={
+                              "excelBadge " +
+                              (needsReview(data.queue?.[caseKey(x)])
+                                ? "needsReview"
+                                : "")
+                            }
+                            title="Local workbook state. Confirm cloud delivery separately in SharePoint."
+                          >
+                            {caseStatus(x, data.queue?.[caseKey(x)])}
+                          </div>
+                        )}
                       </td>
                       <td>
                         <span
@@ -1210,6 +1275,7 @@ function App({
           </>
         )}
       </main>
+      {help && <ShortcutHelp close={() => setHelp(false)} />}
       {edit && (
         <dialog
           className="editor"
@@ -1223,6 +1289,7 @@ function App({
           }}
         >
           <form
+            ref={editorRef}
             onSubmit={async (ev) => {
               ev.preventDefault();
               if (!edit.title.trim()) return alert("Enter a case title.");
@@ -1298,13 +1365,16 @@ function App({
                     queue: {
                       ...data.queue,
                       ...(old ? { [caseKey(old)]: "" } : {}),
-                      [caseKey(item)]: "Pending",
+                      [caseKey(item)]: queueAfterEdit(item, workbookFields),
                     },
                     rows: old
                       ? rows.map((x) => (x === old ? item : x))
                       : [item, ...rows],
                   },
-                  old?.excelLink ? [old, item] : undefined,
+                  old?.excelLink &&
+                    queueAfterEdit(item, workbookFields) === "Pending"
+                    ? [old, item]
+                    : undefined,
                 ))
               )
                 return;
