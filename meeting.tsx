@@ -20,6 +20,7 @@ export function Actions({
   rows: Ticket[];
   disabled: boolean;
 }) {
+  const [removed, remember] = useState<{ index: number; action: Action }[]>([]);
   return (
     <div className="agenda">
       <h3>
@@ -66,13 +67,16 @@ export function Actions({
             </button>
             <button
               disabled={disabled}
+              type="button"
+              className="removeAction"
               aria-label="Remove action"
-              onClick={() =>
-                confirm("Remove this action from the draft?") &&
-                set(items.filter((_, n) => i !== n))
-              }
+              title={"Remove " + (a.issue || "action " + (i + 1))}
+              onClick={() => {
+                remember((previous) => [...previous, { index: i, action: a }]);
+                set(items.filter((_, n) => i !== n));
+              }}
             >
-              ×
+              Remove
             </button>
           </div>
         ) : (
@@ -84,6 +88,24 @@ export function Actions({
       )}
       {set && (
         <>
+          {removed.length > 0 && (
+            <div className="undoAction" role="status">
+              Action removed from this draft.
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => {
+                  const last = removed[removed.length - 1];
+                  const next = items.slice();
+                  next.splice(last.index, 0, last.action);
+                  set(next);
+                  remember(removed.slice(0, -1));
+                }}
+              >
+                Undo
+              </button>
+            </div>
+          )}
           <datalist id="topics">
             {rows.map((r, i) => (
               <option key={i} value={r.customer + " · " + r.id}>
@@ -169,7 +191,7 @@ function workbook(tabs: Record<string, Grid>) {
   });
   return zipSync(files);
 }
-function chart(r: Report, metrics: Grid) {
+function chart(r: Report, metrics: Grid, draft: boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = 1600;
   canvas.height = 940;
@@ -189,7 +211,7 @@ function chart(r: Report, metrics: Grid) {
     c.fillText(String(v), x, y, width);
   }
   label("CASEFLOW    /    WEEK ENDING " + r.date, 70, 85, 26, "#285daf");
-  label("Friday review", 70, 175, 62);
+  label(draft ? "Friday review · Draft" : "Friday review", 70, 175, 62);
   label("As of " + (r.asOf || r.date), 1180, 165, 30);
   metrics.slice(0, 8).forEach(([key, v], i) => {
     const x = 70 + (i % 4) * 370,
@@ -217,10 +239,12 @@ function chart(r: Report, metrics: Grid) {
 }
 export function Exports({
   report: r,
+  draft = false,
   open,
   done,
 }: {
   report: Report;
+  draft?: boolean;
   open: Ticket[];
   done: Ticket[];
 }) {
@@ -254,7 +278,7 @@ export function Exports({
     try {
       const bytes =
         kind === "png"
-          ? Uint8Array.from(atob(chart(r, metrics).split(",")[1]), (c) =>
+          ? Uint8Array.from(atob(chart(r, metrics, draft).split(",")[1]), (c) =>
               c.charCodeAt(0),
             )
           : workbook({
@@ -262,6 +286,7 @@ export function Exports({
                 ["Metric", "Value"],
                 ["Week ending", r.date],
                 ["As of", cutoff],
+                ...(draft ? [["Report status", "Draft"]] : []),
                 ...metrics,
                 ["Previous open", r.previous ?? "Unavailable"],
                 ["Notes", r.notes],
@@ -310,7 +335,7 @@ export function Exports({
       }
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([bytes]));
-      a.download = "CaseFlow-" + r.date + "." + kind;
+      a.download = "CaseFlow-" + r.date + (draft ? "-draft" : "") + "." + kind;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
       msg("Download requested.");
@@ -322,7 +347,9 @@ export function Exports({
     <div className="reportTools">
       <button onClick={() => download("xlsx")}>Export Excel</button>
       <button onClick={() => download("png")}>Dashboard PNG</button>
-      <button onClick={() => show(chart(r, metrics))}>Present dashboard</button>
+      <button onClick={() => show(chart(r, metrics, draft))}>
+        Present dashboard
+      </button>
       <span role="status">{status}</span>
       {preview && (
         <dialog

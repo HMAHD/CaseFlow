@@ -1,3 +1,4 @@
+import { upgradeWorkspace } from "./workspace-upgrade";
 import { protect, unlock } from "./protected";
 import React, { useState, useEffect } from "react";
 import type { Data } from "./app";
@@ -212,7 +213,13 @@ export function Recovery({
       backup.sha256 !== (await checksum(backup.payload))
     )
       throw Error("Unknown or damaged backup. Nothing was restored.");
-    show({ label: file.name, data: validate(JSON.parse(backup.payload)) });
+    show({
+      label: file.name,
+      data: await upgradeWorkspace(
+        validate(JSON.parse(backup.payload)),
+        caseKey,
+      ),
+    });
   }
   const disabled = busy || working;
   return (
@@ -315,10 +322,13 @@ export function Recovery({
                       run(async () =>
                         show({
                           label: "Revision " + revision,
-                          data: validate(
-                            JSON.parse(
-                              await invoke("read_recovery", { revision }),
+                          data: await upgradeWorkspace(
+                            validate(
+                              JSON.parse(
+                                await invoke("read_recovery", { revision }),
+                              ),
                             ),
+                            caseKey,
                           ),
                         }),
                       )

@@ -4,7 +4,7 @@ Keep stable publication on hold until outstanding checks have been addressed. Us
 
 ## Integrity and recovery
 
-- [x] CF-001 Start empty. Offer reviewed removal of unchanged example records. Existing archives and edited examples need manual review.
+- [x] CF-001 Start empty. Remove unchanged starter rows on upgrade and restore. Preserve edited records and user-authored meeting notes.
 - [x] CF-002, CF-009–011 Track completion and reopening events, refresh calendar dates, distinguish missing historical dates, prevent erasing a known finish date and retain previous finish dates.
 - [x] CF-003 Default to a one-page executive print with optional detailed notes and cases. Check native print scaling before distribution.
 - [x] CF-008, CF-012–014 Skip unchanged case saves, confirm unsaved case and correction dismissal, store Friday drafts by week and recover unfinished import rows after reload.

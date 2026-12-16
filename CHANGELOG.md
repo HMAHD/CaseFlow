@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — Clean workspace
+
+- Friday review now offers View report, Excel, PNG, presentation and PDF controls before saving. Remove an action immediately and use Undo to bring it back. Save snapshot keeps a separate archived revision.
+- Remove the built-in case list and review banner. New desktop and browser workspaces start empty.
+- Remove exact unchanged starter records during upgrade and backup preview. Retain edited and imported cases, notes and actions. Discard outdated comparison counts affected by cleanup.
+
 ## 1.0.0 — Personal Edition
 
 - Open **Shortcuts** for keyboard commands. Use Ctrl + K to find a case and Ctrl + S to save the open case (Command on Mac). Per-case Excel indicators show pending edits, separate copies and local writes. Verify cloud delivery in SharePoint.

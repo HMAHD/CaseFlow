@@ -1,13 +1,13 @@
-# CaseFlow 1.0.0 operator guide
+# CaseFlow 1.0.1 operator guide
 
 [Start](../README.md) · [Workbook updates](folder-sync.md) · [Activation and recovery](personal-edition.md)
 
 ## Install and activate
 
-1. Save a backup before upgrading. Download the matching installer from [Releases](https://github.com/HMAHD/CaseFlow/releases) after publication. Compare its SHA-256 checksum with SHA256SUMS.txt. Windows PowerShell can run `Get-FileHash -Algorithm SHA256 .\CaseFlow-1.0.0-Windows-x64-Setup.exe`.
+1. Save a backup before upgrading. Download the matching installer from [Releases](https://github.com/HMAHD/CaseFlow/releases) after publication. Compare its SHA-256 checksum with SHA256SUMS.txt. Windows PowerShell can run `Get-FileHash -Algorithm SHA256 .\CaseFlow-1.0.1-Windows-x64-Setup.exe`.
 2. On Windows x64 run Setup as your regular account. WebView2 may need internet access. On Mac open the universal DMG and drag CaseFlow into Applications. Windows is unsigned and macOS is ad hoc signed. Follow approved installation procedures if the OS blocks installation.
 3. Open CaseFlow. Give the issuer your device code and licensed name. Select **Licence file** and choose the signed device JSON. Verify your name and version under **Settings → About & licence**. An old portable identity file cannot activate a new installation.
-4. A new workspace starts empty. Review any legacy example warning before removing matched examples. Old archives are unchanged.
+4. A new workspace starts empty. On upgrade, unchanged built-in starter rows are removed from cases and Friday reports. Existing edited cases and imported rows are retained.
 
 ## Set up Excel & SharePoint
 
@@ -68,9 +68,11 @@ See [Windows workbook updates](folder-sync.md) before enabling local replacement
 
 1. Review high priorities, overdue cases and unassigned work. Confirm when cases finished. Missing finish dates are excluded from the weekly figure.
 2. Choose Prepare review. Record notes, then Add action. Fill the case or topic, decision, owner and due date. Mark done after completion. Notes and actions remain local drafts until saved.
-3. Save snapshot. A second save for the same week makes a new revision. Reopen the correct week and revision under Archive. The previous calendar Friday supplies the comparison. Unfinished actions carry into the next review.
-4. Present dashboard displays the saved figures. Export Excel produces Summary, Actions and Cases sheets. Cases includes open work and completions for the period. Dashboard PNG exports the chart. Print / Save PDF defaults to the executive summary. Include full notes and weekly case list for detail.
-5. Check the recipient and contents. None of these actions sends a message automatically.
+3. **Remove** immediately deletes an action from the draft. **Undo** restores it in place before leaving the editor. This does not edit earlier snapshots.
+4. **View report** opens a read-only draft. **Back to draft** returns to editing. Export Excel, Dashboard PNG, Present dashboard and Print / Save PDF are available before saving. Use View report and tick Include full notes and weekly case list for a detailed print. Draft exports do not create an archive entry.
+5. Save snapshot. A second save for the same week makes a new revision. Reopen the correct week and revision under Archive. The previous calendar Friday supplies the comparison. Unfinished actions carry into the next review.
+6. Present dashboard displays the saved figures. Export Excel produces Summary, Actions and Cases sheets. Cases includes open work and completions for the period. Dashboard PNG exports the chart. Print / Save PDF defaults to the executive summary. Include full notes and weekly case list for detail.
+7. Check the recipient and contents. None of these actions sends a message automatically.
 
 ## Protect and recover
 

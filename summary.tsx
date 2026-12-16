@@ -8,6 +8,7 @@ export function Executive({
   asOf,
   notes,
   unknown,
+  draft = false,
 }: {
   open: Ticket[];
   done: number;
@@ -15,6 +16,7 @@ export function Executive({
   asOf: string;
   notes: string;
   unknown: number;
+  draft?: boolean;
 }) {
   const counts = new Map<string, number>();
   for (const t of open)
@@ -26,7 +28,9 @@ export function Executive({
     <article className="executive">
       <small>CASEFLOW · WEEK ENDING {date}</small>
       <h1>Support & change requests</h1>
-      <p>Friday review · Snapshot as of {asOf}</p>
+      <p>
+        Friday review · {draft ? "Draft" : "Snapshot"} as of {asOf}
+      </p>
       <div className="kpis">
         {Object.entries({
           "Open cases": open.length,
@@ -64,7 +68,11 @@ export function Executive({
         {unknown} completed without a finish date excluded from the weekly
         figure.
       </p>
-      <p>Full notes and case details are in the archived review.</p>
+      <p>
+        {draft
+          ? "Draft report. Use View report for full notes and case details."
+          : "Full notes and case details are in the archived review."}
+      </p>
     </article>
   );
 }
