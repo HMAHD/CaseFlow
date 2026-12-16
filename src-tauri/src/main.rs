@@ -67,7 +67,7 @@ fn save_workspace(app: tauri::AppHandle, revision: i64, payload: String) -> Resu
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![folder::read_linked_workbook, licence::licence_status, licence::activate, save_report, request_quote, load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook, folder::workbook_info, folder::update_local_workbook])
+        .invoke_handler(tauri::generate_handler![folder::open_linked_location, folder::read_linked_workbook, licence::licence_status, licence::activate, save_report, request_quote, load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook, folder::workbook_info, folder::update_local_workbook])
         .run(tauri::generate_context!())
         .expect("Unable to launch CaseFlow");
 }

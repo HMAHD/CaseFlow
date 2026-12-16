@@ -1,3 +1,4 @@
+import { Connections, connectionStatus } from "./connections";
 import { Actions, Exports, type Action } from "./meeting";
 import { Executive } from "./summary";
 import { record } from "./storage";
@@ -134,6 +135,7 @@ export type Report = {
   asOf?: string;
 };
 export type Data = {
+  previousWrites?: { name: string; time: string; backup: string }[];
   receipt?: { name: string; hash: string; backup: string; time: string };
   queue?: Record<string, string>;
   mappings?: Record<string, Record<string, string>>;
@@ -242,6 +244,7 @@ function App({
     )
       e(null);
   }
+  const [, refresh] = React.useReducer((i: number) => i + 1, 0);
   const [syncNotice, notice] = useState("");
   async function save(value: Data, pair?: [Ticket, Ticket]) {
     if (saving.current || latest.current !== data) return false;
@@ -263,6 +266,7 @@ function App({
           );
         } catch (err) {
           localStorage.removeItem("autoWorkbook");
+          localStorage.linkIssue = "1";
           notice(
             "Case saved. Automatic updates paused. Open Excel copy. " +
               String(err),
@@ -388,9 +392,10 @@ function App({
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
-  const pending = rows.filter((x) =>
+  const pending = data.rows.filter((x) =>
     ["Pending", "Failed"].includes(data.queue?.[caseKey(x)] || ""),
   ).length;
+  const statusText = connectionStatus(pending);
   const weekly = page === 2 || !!archive;
   const done = rows.filter(
     (x) =>
@@ -513,7 +518,7 @@ function App({
                     "Scan all worksheets and correct flagged cases",
                     "Save a backup or recover an earlier workspace",
                     "Compare a workbook and save selected changes to a new copy",
-                    "About CaseFlow and personal licensing",
+                    "Excel, SharePoint and personal licensing",
                   ][i]
             }
             className={page === i ? "active" : ""}
@@ -528,11 +533,24 @@ function App({
             {i === 8 && pending > 0 ? <sup data-count={pending} /> : null}
           </button>
         ))}
-        <footer>
-          {invoke ? "SQLite · Personal" : "Browser · Preview"}
-          <br />
-          {data.receipt ? "Local update recorded" : "No cloud connection"}
-        </footer>
+        <button
+          className="linkState"
+          title={statusText + " · Excel & SharePoint settings"}
+          aria-label={"Workbook status · " + statusText}
+          onClick={() => go(9)}
+        >
+          <i
+            className={
+              statusText === "Workbook linked"
+                ? "good"
+                : statusText === "Disconnected"
+                  ? ""
+                  : "check"
+            }
+          />
+          {!compact && statusText}
+        </button>
+        <footer>{invoke ? "SQLite · Personal" : "Browser · Preview"}</footer>
       </aside>
       <main className={archive && !detail ? "summaryOnly" : ""}>
         {archive && (
@@ -633,13 +651,36 @@ function App({
             </button>
           </section>
         )}
+        {page === 0 &&
+          invoke &&
+          !data.rows.length &&
+          !localStorage.getItem("autoWorkbook") && (
+            <section className="picker">
+              <div>
+                <h2>Set up your workbook</h2>Start with OneDrive and a practice
+                copy.
+              </div>
+              <button onClick={() => go(9)}>
+                Set up Excel &amp; SharePoint
+              </button>
+            </section>
+          )}
         <div hidden={page !== 6}>
           <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
         {page === 9 ? (
-          <About device={device} />
+          <>
+            <Connections
+              data={data}
+              pending={pending}
+              go={go}
+              refresh={refresh}
+            />
+            <About device={device} />
+          </>
         ) : page === 8 ? (
           <ExcelCopy
+            refresh={refresh}
             data={data}
             persist={(value) =>
               latest.current === data ? save(value) : Promise.resolve(false)
@@ -659,6 +700,7 @@ function App({
                 );
               }
               localStorage.removeItem("autoWorkbook");
+              localStorage.removeItem("linkIssue");
               notice("");
               localStorage.removeItem("caseView");
               storeView(null);

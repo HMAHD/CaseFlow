@@ -25,6 +25,7 @@ with sync_playwright() as pw:
         if(cmd==='licence_status')return ['test','Operator']
         if(cmd==='load_workspace')return [0,null]
         if(cmd==='save_workspace'){window.saved=JSON.parse(args.payload);return}
+        if(cmd==='open_linked_location'){window.opened=args;return}
         if(cmd==='workbook_info')return ['/Team/Orbit.xlsx',true]
         if(cmd==='pick_workbook'||cmd==='read_linked_workbook')return raw.buffer
         if(cmd==='update_local_workbook'){
@@ -43,12 +44,23 @@ with sync_playwright() as pw:
     page.on('dialog',lambda d:d.accept())
     def click(t):
         page.get_by_text(t,exact=True).first.click()
+    def capture(name):
+        if os.getenv("GUIDE_SCREENS")=="1":
+            page.screenshot(path=f"practice/{name}.png")
+    page.set_viewport_size(dict(width=1320,height=900))
+    click("Set up Excel & SharePoint")
+    capture("setup")
+    click("Next step")
+    page.get_by_text("Find the shared folder").wait_for()
+    click("Overview")
     click('＋ New case')
     inputs=page.locator('dialog textarea, dialog input')
     inputs.first.fill('New work')
     inputs.nth(1).fill('Orbit')
     click('Save case')
-    click('Excel copy')
+    click('Settings')
+    page.get_by_text("Find the shared folder").wait_for()
+    click("Connect workbook")
     click('Compare workbook')
     page.get_by_label('Append 1 to Orbit').check()
     click('Update selected file in place · Windows')
@@ -72,8 +84,17 @@ with sync_playwright() as pw:
     page.get_by_text('File matches',exact=False).wait_for()
     click('Compare workbook')
     click('Automatic updates · Windows')
+    capture("compare")
     click('Enable automatic updates')
     page.get_by_text("Disconnect",exact=True).wait_for()
+    click("Settings")
+    click("Test connection")
+    page.get_by_text("Local file matches",exact=False).wait_for()
+    capture("connected")
+    click("Open containing folder")
+    assert page.evaluate("opened.folder && opened.target==='/Team/Orbit.xlsx'")
+    click("Open workbook")
+    assert page.evaluate("!opened.folder")
     click("All cases")
     click("New work")
     inputs.first.fill("Changed automatically")
@@ -82,6 +103,28 @@ with sync_playwright() as pw:
     auto=bytes(page.evaluate('Array.from(raw)'))
     assert load_workbook(BytesIO(auto)).active['B4'].value=="Changed automatically"
     click("Dismiss")
+    assert len(page.evaluate("saved.previousWrites"))==1
+    click("Settings")
+    click("Local update history")
+    capture("history")
+    page.evaluate("window.raw[100]^=1")
+    click("Test connection")
+    page.get_by_text("Updates paused.",exact=False).wait_for()
+    assert page.evaluate("localStorage.getItem('autoWorkbook')") is None
+    capture("paused")
+    page.evaluate("window.raw[100]^=1")
+    click("Connect workbook")
+    click("Compare workbook")
+    click("Automatic updates · Windows")
+    click("Enable automatic updates")
+    click("Settings")
+    click("Disconnect")
+    assert page.evaluate("localStorage.getItem('autoWorkbook')") is None
+    click("Connect workbook")
+    click("Compare workbook")
+    click("Automatic updates · Windows")
+    click("Enable automatic updates")
+    click("All cases")
     page.evaluate("window.raw[100]^=1")
     click("Changed automatically")
     inputs.first.fill("Saved only in CaseFlow")
