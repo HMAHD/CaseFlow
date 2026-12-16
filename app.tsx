@@ -1,3 +1,5 @@
+import { Executive } from "./summary";
+import { record } from "./storage";
 import { About } from "./about";
 import {
   PanelsTopLeft,
@@ -60,9 +62,9 @@ const pages = [
   "Settings",
 ];
 const key = "caseflow-preview-v1";
-const now = new Date();
-function day(delta = 0) {
-  const d = new Date();
+
+function day(delta = 0, base?: string) {
+  const d = base ? new Date(base + "T12:00:00") : new Date();
   d.setDate(d.getDate() + delta);
   return [
     d.getFullYear(),
@@ -70,8 +72,7 @@ function day(delta = 0) {
     String(d.getDate()).padStart(2, "0"),
   ].join("-");
 }
-const friday = day((12 - now.getDay()) % 7);
-const start = day(((12 - now.getDay()) % 7) - 6);
+
 const sample = [
   "Invoice export missing totals",
   "Confirm payroll access",
@@ -109,6 +110,14 @@ export type Ticket = (typeof sample)[number] & {
   opportunity?: string;
   estimate?: string[];
   history?: string[];
+  transitions?: {
+    from: string;
+    to: string;
+    at: string;
+    date: string;
+    previousClosed: string;
+    closed: string;
+  }[];
   createdHere?: string;
   excelLink?: string;
 };
@@ -118,6 +127,7 @@ type Report = {
   rows: Ticket[];
   notes: string;
   time: string;
+  asOf?: string;
 };
 export type Data = {
   receipt?: { name: string; hash: string; backup: string; time: string };
@@ -134,22 +144,50 @@ async function persist(data: Data) {
   if (invoke) {
     await invoke("save_workspace", { revision, payload });
     revision++;
-  } else localStorage.setItem(key, payload);
+  } else {
+    await record("workspace", payload);
+    localStorage.removeItem(key);
+  }
 }
 async function load() {
   const [version, payload] = invoke
     ? await invoke("load_workspace")
-    : [0, null];
+    : [0, await record("workspace")];
   revision = version;
   const initial = JSON.parse(
     payload ?? localStorage.getItem(key) ?? "null",
-  ) ?? { rows: sample, reports: [] };
+  ) ?? { rows: [], reports: [] };
   if (!Array.isArray(initial.rows) || !Array.isArray(initial.reports))
     throw Error("Invalid workspace");
   if (invoke && !payload) await persist(initial);
   return initial;
 }
 function App({ initial }: { initial: Data }) {
+  const [today, tick] = useState(day());
+  React.useEffect(() => {
+    const refresh = () => tick(day());
+    const timer = setInterval(refresh, 15000);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  const offset = (12 - new Date(today + "T12:00:00").getDay()) % 7;
+  const friday = day(offset, today),
+    start = day(offset - 6, today);
+  const draftKey = "review-" + friday;
+  const [drafts, updateDrafts] = useState<Record<string, string>>({});
+  const notes = drafts[draftKey] ?? localStorage.getItem(draftKey) ?? "";
+  function n(text: string) {
+    updateDrafts((prev) => ({ ...prev, [draftKey]: text }));
+    try {
+      if (text) localStorage.setItem(draftKey, text);
+      else localStorage.removeItem(draftKey);
+    } catch {
+      alert("Could not store the draft. Save a snapshot before leaving.");
+    }
+  }
   const [epoch, remount] = useState(0);
   const latest = React.useRef(initial);
   const original = React.useRef<Ticket | null>(null);
@@ -160,11 +198,25 @@ function App({ initial }: { initial: Data }) {
     [filter, f] = useState(""),
     [search, q] = useState(""),
     [edit, e] = useState<Ticket | null>(null),
-    [archive, a] = useState<Report | null>(null),
-    [notes, n] = useState("");
+    [archive, a] = useState<Report | null>(null);
 
+  const saving = React.useRef(false);
+  const baseline = React.useRef<Ticket | null>(null);
+  function openEditor(ticket: Ticket) {
+    baseline.current = ticket;
+    e(ticket);
+  }
+  function dismiss() {
+    if (
+      !busy &&
+      (JSON.stringify(edit) === JSON.stringify(baseline.current) ||
+        confirm("Discard your unsaved case changes?"))
+    )
+      e(null);
+  }
   async function save(value: Data) {
-    if (busy) return false;
+    if (saving.current || latest.current !== data) return false;
+    saving.current = true;
     lock(true);
     try {
       await persist(value);
@@ -175,6 +227,7 @@ function App({ initial }: { initial: Data }) {
       window.alert("Could not save. " + String(err));
       return false;
     } finally {
+      saving.current = false;
       lock(false);
     }
   }
@@ -185,6 +238,17 @@ function App({ initial }: { initial: Data }) {
     q("");
     a(null);
   }
+  const demos = data.rows.filter(
+    (t) =>
+      !t.history &&
+      !t.createdHere &&
+      !t.excelLink &&
+      sample.some((d) =>
+        Object.keys(d).every((k) =>
+          k === "closed" ? !!d.closed === !!t.closed : t[k] === d[k],
+        ),
+      ),
+  );
   const rows = archive?.rows || data.rows;
   const open = rows.filter(
     (x) => !["Completed", "Cancelled"].includes(x.status),
@@ -199,20 +263,37 @@ function App({ initial }: { initial: Data }) {
     (x) =>
       (!client || client === x.customer) &&
       matches(x, filter) &&
-      [x.id, x.title, x.customer, x.owner, x.note]
+      [
+        x.id,
+        x.title,
+        x.customer,
+        x.owner,
+        x.note,
+        x.kind,
+        x.status,
+        x.priority,
+        x.unit,
+        x.opportunity,
+        x.openedBy,
+        x.action,
+        x.comments,
+        x.opened,
+        x.closed,
+        x.due,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
-  const pending = rows.filter(
-    (x) => data.queue?.[caseKey(x)] === "Pending",
+  const pending = rows.filter((x) =>
+    ["Pending", "Failed"].includes(data.queue?.[caseKey(x)] || ""),
   ).length;
   const weekly = page === 2 || !!archive;
   const done = rows.filter(
     (x) =>
       x.status === "Completed" &&
       x.closed >= (archive?.start || start) &&
-      x.closed <= week,
+      x.closed <= (archive?.asOf || (archive ? week : today)),
   );
   const overdue = (x: Ticket) =>
     x.due && x.due < day() && !["Cancelled", "Completed"].includes(x.status);
@@ -235,10 +316,17 @@ function App({ initial }: { initial: Data }) {
   const [compact, toggle] = useState(
     () => localStorage.getItem("compact") === "1",
   );
+  const [detail, includeDetail] = useState(false);
   const [expanded, expand] = useState(false);
-  const [recent, touch] = useState<string[]>([]);
+  const [recent, touch] = useState<string[]>(() =>
+    JSON.parse(localStorage.getItem("recentCustomers") || "[]"),
+  );
   function remember(c: string) {
-    touch((prev) => [c, ...prev.filter((v) => v !== c)].slice(0, 50));
+    const next = [c, ...recent.filter((v) => v !== c)].slice(0, 50);
+    touch(next);
+    try {
+      localStorage.setItem("recentCustomers", JSON.stringify(next));
+    } catch {}
   }
   const grouped = new Map<string, { count: number; date: string }>();
   for (const x of open) {
@@ -318,7 +406,25 @@ function App({ initial }: { initial: Data }) {
           {data.receipt ? "Local update recorded" : "No cloud connection"}
         </footer>
       </aside>
-      <main>
+      <main className={archive && !detail ? "summaryOnly" : ""}>
+        {archive && (
+          <Executive
+            open={open}
+            done={done.length}
+            date={week}
+            asOf={archive.asOf || week}
+            notes={archive.notes}
+            unknown={
+              rows.filter((t) => t.status === "Completed" && !t.closed).length
+            }
+          />
+        )}
+        {localStorage.getItem("writeIntent") && page !== 8 && (
+          <section role="alert">
+            An Excel update needs verification. Open Excel copy and check the
+            workbook before retrying.
+          </section>
+        )}
         <header>
           <div>
             <small>
@@ -340,7 +446,7 @@ function App({ initial }: { initial: Data }) {
               className="primary"
               onClick={() => (
                 (original.current = null),
-                e({
+                openEditor({
                   createdHere: "yes",
                   id: "CF-" + next,
                   title: "",
@@ -361,6 +467,39 @@ function App({ initial }: { initial: Data }) {
             <button onClick={() => go(3)}>Back to archive</button>
           ) : null}
         </header>
+        {!archive && demos.length > 0 && (
+          <section role="alert">
+            <h2>Review {demos.length} possible demo cases</h2>
+            <p>
+              These rows match the old example data and affect live totals.
+              Removing them leaves saved reports unchanged.
+            </p>
+            <details>
+              <summary>Check matched cases</summary>
+              {demos.map((t) => (
+                <p key={t.id}>
+                  {t.id} · {t.customer} · {t.title}
+                </p>
+              ))}
+            </details>
+            <button
+              disabled={busy}
+              onClick={() => {
+                if (
+                  confirm(
+                    "Remove only these matching demo rows from the live workspace?",
+                  )
+                )
+                  save({
+                    ...data,
+                    rows: data.rows.filter((t) => !demos.includes(t)),
+                  });
+              }}
+            >
+              Remove matched examples
+            </button>
+          </section>
+        )}
         <div hidden={page !== 6}>
           <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
@@ -379,6 +518,15 @@ function App({ initial }: { initial: Data }) {
             busy={busy}
             restore={async (value) => {
               if (!(await save(value))) return false;
+              try {
+                await record("import", null);
+              } catch {
+                alert(
+                  "Restored. Clear the old import review before importing.",
+                );
+              }
+              touch([]);
+              localStorage.removeItem("recentCustomers");
               remount((x) => x + 1);
               n("");
               return true;
@@ -402,8 +550,18 @@ function App({ initial }: { initial: Data }) {
               "Save a snapshot in Friday review to see it here."}
             {data.reports.map((r, i) => (
               <p key={i}>
-                <button onClick={() => a(r)}>
-                  Week ending {r.date} · Saved {r.time} →
+                <button
+                  onClick={() => {
+                    includeDetail(false);
+                    a(r);
+                  }}
+                >
+                  Week ending {r.date} · Revision{" "}
+                  {
+                    data.reports.slice(i).filter((v) => v.date === r.date)
+                      .length
+                  }{" "}
+                  · Saved {r.time} →
                 </button>
               </p>
             ))}
@@ -504,15 +662,28 @@ function App({ initial }: { initial: Data }) {
                   priority · {open.filter((t) => !t.owner).length} unassigned ·{" "}
                   {
                     open.filter(
-                      (t) => t.due && t.due < (archive ? archive.date : day()),
+                      (t) =>
+                        t.due &&
+                        t.due < (archive?.asOf || archive?.date || today),
                     ).length
                   }{" "}
-                  past due {archive ? "at week end" : "today"}
+                  past due{" "}
+                  {archive
+                    ? "as of " + (archive.asOf || archive.date)
+                    : "today"}
+                </p>
+                <p>
+                  {
+                    rows.filter((t) => t.status === "Completed" && !t.closed)
+                      .length
+                  }{" "}
+                  completed without a finish date · excluded from weekly totals
                 </p>
                 {archive ? (
                   <p style={{ whiteSpace: "pre-wrap" }}>{archive.notes}</p>
                 ) : (
                   <textarea
+                    disabled={busy}
                     placeholder="Meeting decisions and follow-ups"
                     value={notes}
                     onChange={(ev) => n(ev.target.value)}
@@ -524,10 +695,25 @@ function App({ initial }: { initial: Data }) {
                     className="primary"
                     disabled={busy}
                     onClick={async () => {
+                      if (day() !== today) {
+                        tick(day());
+                        return alert(
+                          "The date changed. Review the updated totals before saving.",
+                        );
+                      }
                       const r = {
                         start,
                         date: friday,
-                        rows,
+                        asOf: day(),
+                        rows: rows.map(
+                          ({
+                            excelLink,
+                            history,
+                            transitions,
+                            createdHere,
+                            ...row
+                          }) => row,
+                        ),
                         notes,
                         time: new Date().toLocaleString(),
                       };
@@ -539,6 +725,7 @@ function App({ initial }: { initial: Data }) {
                       )
                         return;
                       go(3);
+                      includeDetail(false);
                       a(r);
                       n("");
                     }}
@@ -547,9 +734,19 @@ function App({ initial }: { initial: Data }) {
                   </button>
                 )}{" "}
                 {archive && (
-                  <button onClick={() => window.print()}>
-                    Print / Save PDF
-                  </button>
+                  <>
+                    <label className="printOption">
+                      <input
+                        type="checkbox"
+                        checked={detail}
+                        onChange={(ev) => includeDetail(ev.target.checked)}
+                      />{" "}
+                      Include full notes and weekly case list
+                    </label>
+                    <button onClick={() => window.print()}>
+                      Print / Save PDF
+                    </button>
+                  </>
                 )}
               </section>
             )}
@@ -581,7 +778,10 @@ function App({ initial }: { initial: Data }) {
                   <select
                     aria-label="Customer"
                     value={client}
-                    onChange={(ev) => choose(ev.target.value)}
+                    onChange={(ev) => {
+                      choose(ev.target.value);
+                      if (ev.target.value) remember(ev.target.value);
+                    }}
                   >
                     <option value="">All customers</option>
                     {customers.map((c) => (
@@ -619,7 +819,7 @@ function App({ initial }: { initial: Data }) {
                         if (!archive) {
                           remember(x.customer);
                           original.current = x;
-                          e(x);
+                          openEditor(x);
                         }
                       }}
                     >
@@ -677,8 +877,8 @@ function App({ initial }: { initial: Data }) {
             if (el && !el.open) el.showModal();
           }}
           onCancel={(ev) => {
-            if (busy) ev.preventDefault();
-            else e(null);
+            ev.preventDefault();
+            dismiss();
           }}
         >
           <form
@@ -686,6 +886,44 @@ function App({ initial }: { initial: Data }) {
               ev.preventDefault();
               if (!edit.title.trim()) return alert("Enter a case title.");
               const old = original.current;
+              if (old && JSON.stringify(old) === JSON.stringify(edit)) {
+                e(null);
+                return;
+              }
+              if (old?.excelLink && old.customer !== edit.customer)
+                return alert(
+                  "Keep the original linked customer so Excel can locate this row.",
+                );
+              const closed =
+                edit.status === "Completed"
+                  ? edit.closed || (old?.status === "Completed" ? "" : day())
+                  : "";
+              if (old?.closed && edit.status === "Completed" && !closed)
+                return alert("Keep a finish date for this completed case.");
+              if (closed > day())
+                return alert("The finish date cannot be in the future.");
+              if (
+                edit.opened &&
+                [edit.assigned, edit.due, closed].some(
+                  (v) => v && v < edit.opened!,
+                )
+              )
+                return alert(
+                  "Assigned, due and finish dates must be on or after opening.",
+                );
+              if (closed && edit.assigned && closed < edit.assigned)
+                return alert("The finish date precedes assignment.");
+              const transitions = [...(old?.transitions || [])];
+              if (old?.status !== edit.status || old.closed !== closed)
+                transitions.push({
+                  from: old?.status || "",
+                  to: edit.status,
+                  at: new Date().toISOString(),
+                  date: day(),
+                  previousClosed: old?.closed || "",
+                  closed,
+                });
+
               if (rows.some((x) => x !== old && caseKey(x) === caseKey(edit)))
                 return alert("That case ID already exists for this customer.");
               const item = {
@@ -709,10 +947,8 @@ function App({ initial }: { initial: Data }) {
                           .join("; ") || "Saved"
                       : "Created · " + edit.status),
                 ],
-                closed:
-                  edit.status === "Completed"
-                    ? edit.closed || (old?.status === "Completed" ? "" : day())
-                    : "",
+                closed,
+                transitions,
               };
               if (
                 !(await save({
@@ -741,7 +977,7 @@ function App({ initial }: { initial: Data }) {
                 disabled={busy}
                 aria-label="Close case form"
                 title="Close without saving (Esc)"
-                onClick={() => e(null)}
+                onClick={dismiss}
               >
                 <X size={19} />
               </button>
@@ -868,6 +1104,9 @@ function App({ initial }: { initial: Data }) {
                               ? k
                               : undefined
                         }
+                        readOnly={
+                          k === "customer" && !!original.current?.excelLink
+                        }
                         required={["title", "customer"].includes(k)}
                         pattern={
                           ["title", "customer"].includes(k)
@@ -928,7 +1167,7 @@ function App({ initial }: { initial: Data }) {
               </details>
             </div>
             <div className="formActions">
-              <button disabled={busy} type="button" onClick={() => e(null)}>
+              <button disabled={busy} type="button" onClick={dismiss}>
                 Cancel
               </button>{" "}
               <button disabled={busy} className="primary">

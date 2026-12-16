@@ -19,6 +19,7 @@ with sync_playwright() as pw:
  p.goto(Path('dist/index.html').resolve().as_uri())
  def click(t):p.get_by_text(t,exact=True).first.click()
  click('Customers')
+ p.locator("input[name=name]").fill("Test Co")
  p.locator('input[name=allocated]').fill('50')
  click('Save profile')
  p.get_by_text('Recorded effort',exact=False).first.wait_for()

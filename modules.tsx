@@ -1,3 +1,4 @@
+import { record } from "./storage";
 import React, { useState } from "react";
 import unpack from "./node_modules/read-excel-file/modules/read/unpackXlsxFileBrowser.js";
 import parseProperties from "./node_modules/read-excel-file/modules/read/parseProperties.js";
@@ -376,6 +377,38 @@ export function Importer({ data, save, busy }: Props) {
     [index, at] = useState(0);
   const [mappingSheet, setSheet] = useState("");
   const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [loaded, loadedSession] = useState(false);
+  React.useEffect(() => {
+    let active = true;
+    record("import")
+      .then((saved) => {
+        if (!active || !saved) return;
+        name(saved.file);
+        set(saved.entries);
+        skip(saved.skipped);
+        msg("Recovered your previous import review.");
+      })
+      .catch(() => msg("Could not read the saved import review."))
+      .finally(() => {
+        if (active) loadedSession(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  React.useEffect(() => {
+    if (!loaded || progress) return;
+    record("import", entries.length ? { entries, file, skipped } : null).catch(
+      () => msg("Import review could not be saved. Keep this window open."),
+    );
+  }, [entries, loaded, progress]);
+  function closeDraft() {
+    if (
+      draft === entries[index] ||
+      confirm("Discard these import corrections?")
+    )
+      edit(null);
+  }
   const source = entries.find((t) => t.sheet === mappingSheet)?.source;
   const remembered = React.useMemo(() => {
     if (!source) return {};
@@ -483,15 +516,13 @@ export function Importer({ data, save, busy }: Props) {
       return;
     setSheet("");
     setMapping({});
-    name(f.name);
     msg("");
-    set([]);
-    skip([]);
     reset(0);
     scan("Opening workbook…");
     try {
       const buffer = await f.arrayBuffer();
       const { all, other } = await scanBook(buffer, scan);
+      name(f.name);
       set(all);
       skip(other);
       if (!all.length)
@@ -541,7 +572,7 @@ export function Importer({ data, save, busy }: Props) {
           <input
             type="file"
             accept=".xlsx"
-            disabled={!!progress || busy}
+            disabled={!loaded || !!progress || busy}
             onChange={(ev) => {
               const f = ev.target.files?.[0];
               ev.target.value = "";
@@ -550,6 +581,23 @@ export function Importer({ data, save, busy }: Props) {
           />
         </label>
       </div>
+      {entries.length > 0 && (
+        <button
+          disabled={busy || !!progress}
+          onClick={() => {
+            if (
+              confirm("Clear the unfinished import and its local corrections?")
+            ) {
+              set([]);
+              skip([]);
+              name("");
+              msg("");
+            }
+          }}
+        >
+          Clear import review
+        </button>
+      )}
       <p role="status">{progress || message}</p>
       {skipped.length > 0 && (
         <details>
@@ -771,7 +819,10 @@ export function Importer({ data, save, busy }: Props) {
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
-          onCancel={() => edit(null)}
+          onCancel={(ev) => {
+            ev.preventDefault();
+            closeDraft();
+          }}
         >
           <form
             onSubmit={(ev) => {
@@ -806,7 +857,7 @@ export function Importer({ data, save, busy }: Props) {
                 type="button"
                 aria-label="Close review"
                 title="Close without adding (Esc)"
-                onClick={() => edit(null)}
+                onClick={closeDraft}
               >
                 ×
               </button>
@@ -893,7 +944,7 @@ export function Importer({ data, save, busy }: Props) {
               </span>
             </div>
             <div className="formActions">
-              <button type="button" onClick={() => edit(null)}>
+              <button type="button" onClick={closeDraft}>
                 Cancel
               </button>
               <button disabled={!!error} className="primary">

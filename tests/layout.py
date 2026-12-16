@@ -36,9 +36,10 @@ with sync_playwright() as pw:
     for name in ("Close case form","Save case"):
         rect=p.get_by_role('button',name=name).bounding_box()
         assert 0 <= rect['y'] < 620-rect['height']
+    p.once("dialog",lambda d:d.accept())
     click("Close case form")
     click("Settings")
-    assert "Version 0.9.0" in p.inner_text("main")
+    assert "Version 0.9.1" in p.inner_text("main")
     p.locator(".about input").set_input_files(dict(name="invalid.json",mimeType="application/json",buffer=b'{}'))
     p.locator(".about [role=alert]").wait_for()
     browser.close()

@@ -15,6 +15,24 @@ async function checksum(payload: string) {
 }
 const strings = (values: unknown) =>
   Array.isArray(values) && values.every((v) => typeof v === "string");
+const dictionary = (v: unknown) =>
+  !!v &&
+  typeof v === "object" &&
+  !Array.isArray(v) &&
+  strings(Object.values(v));
+function validLink(raw: string) {
+  try {
+    const link = JSON.parse(raw);
+    return (
+      typeof link.sheet === "string" &&
+      dictionary(link.columns) &&
+      dictionary(link.initial) &&
+      dictionary(link.raw)
+    );
+  } catch {
+    return false;
+  }
+}
 function checkRows(rows: any) {
   const seen = new Set();
   return (
@@ -34,14 +52,38 @@ function checkRows(rows: any) {
         ]) ||
         !t.id.trim() ||
         !t.customer.trim() ||
+        ![
+          "Pending",
+          "Waiting",
+          "In progress",
+          "Completed",
+          "Cancelled",
+          "On hold",
+        ].includes(t.status) ||
+        !["High", "Medium", "Low"].includes(t.priority) ||
+        (t.excelLink !== undefined && !validLink(t.excelLink)) ||
         seen.has(caseKey(t))
       )
         return false;
       seen.add(caseKey(t));
       return Object.entries(t).every(([key, value]) =>
-        ["estimate", "history"].includes(key)
-          ? strings(value)
-          : typeof value === "string",
+        key === "transitions"
+          ? Array.isArray(value) &&
+            value.every(
+              (e) =>
+                e &&
+                strings([
+                  e.from,
+                  e.to,
+                  e.at,
+                  e.date,
+                  e.previousClosed,
+                  e.closed,
+                ]),
+            )
+          : ["estimate", "history"].includes(key)
+            ? strings(value)
+            : typeof value === "string",
       );
     })
   );
@@ -49,11 +91,24 @@ function checkRows(rows: any) {
 function validate(data: Data) {
   if (
     !data ||
+    (data.queue !== undefined && !dictionary(data.queue)) ||
+    (data.receipt !== undefined &&
+      (!data.receipt ||
+        !strings([
+          data.receipt.hash,
+          data.receipt.name,
+          data.receipt.time,
+          data.receipt.backup,
+        ]) ||
+        !/^[a-f0-9]{64}$/.test(data.receipt.hash))) ||
     !checkRows(data.rows) ||
     !Array.isArray(data.reports) ||
     !data.reports.every(
       (r) =>
-        r && strings([r.date, r.start, r.time, r.notes]) && checkRows(r.rows),
+        r &&
+        (r.asOf === undefined || typeof r.asOf === "string") &&
+        strings([r.date, r.start, r.time, r.notes]) &&
+        checkRows(r.rows),
     ) ||
     (data.profiles !== undefined &&
       (!Array.isArray(data.profiles) ||
