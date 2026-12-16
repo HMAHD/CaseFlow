@@ -1,3 +1,4 @@
+import { Recovery } from "./recovery";
 import {
   caseKey,
   Customers,
@@ -8,7 +9,14 @@ import {
 } from "./modules";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-const states = ["Pending", "In progress", "Waiting", "Completed"];
+const states = [
+  "Pending",
+  "In progress",
+  "Waiting",
+  "Completed",
+  "On hold",
+  "Cancelled",
+];
 const pages = [
   "Overview",
   "All cases",
@@ -17,6 +25,7 @@ const pages = [
   "Customers",
   "Change requests",
   "Excel import",
+  "Backup & restore",
 ];
 const key = "caseflow-preview-v1";
 const now = new Date();
@@ -101,6 +110,7 @@ async function load() {
   return initial;
 }
 function App({ initial }: { initial: Data }) {
+  const [epoch, remount] = useState(0);
   const original = React.useRef<Ticket | null>(null);
   const [data, set] = useState(initial);
   const [client, choose] = useState("");
@@ -134,10 +144,15 @@ function App({ initial }: { initial: Data }) {
     a(null);
   }
   const rows = archive?.rows || data.rows;
-  const open = rows.filter((x) => x.status !== states[3]);
+  const open = rows.filter(
+    (x) => !["Completed", "Cancelled"].includes(x.status),
+  );
   const week = archive?.date || friday;
   const matches = (x: Ticket, s: string) =>
-    !s || (s === "Open" ? x.status !== states[3] : x.status === s);
+    !s ||
+    (s === "Open"
+      ? !["Completed", "Cancelled"].includes(x.status)
+      : x.status === s);
   const visible = rows.filter(
     (x) =>
       (!client || client === x.customer) &&
@@ -149,9 +164,13 @@ function App({ initial }: { initial: Data }) {
   );
   const weekly = page === 2 || !!archive;
   const done = rows.filter(
-    (x) => x.closed >= (archive?.start || start) && x.closed <= week,
+    (x) =>
+      x.status === "Completed" &&
+      x.closed >= (archive?.start || start) &&
+      x.closed <= week,
   );
-  const overdue = (x: Ticket) => x.due && x.due < day() && !x.closed;
+  const overdue = (x: Ticket) =>
+    x.due && x.due < day() && !["Cancelled", "Completed"].includes(x.status);
   const list =
     page === 5
       ? rows.filter((x) => /^(cr|change request)$/i.test(x.kind || ""))
@@ -188,6 +207,7 @@ function App({ initial }: { initial: Data }) {
                 "Manage contact details and contract hours",
                 "Estimate work across ten activities",
                 "Scan all worksheets and correct flagged cases",
+                "Save a backup or recover an earlier workspace",
               ][i]
             }
             className={page === i ? "active" : ""}
@@ -195,7 +215,7 @@ function App({ initial }: { initial: Data }) {
           >
             <span
               aria-hidden="true"
-              data-icon={["◫", "☷", "▣", "▤", "◎", "⇄", "⇩"][i]}
+              data-icon={["◫", "☷", "▣", "▤", "◎", "⇄", "⇩", "↺"][i]}
             />
             {name}
           </button>
@@ -249,9 +269,20 @@ function App({ initial }: { initial: Data }) {
           ) : null}
         </header>
         <div hidden={page !== 6}>
-          <Importer data={data} save={save} busy={busy} />
+          <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
-        {page === 4 ? (
+        {page === 7 ? (
+          <Recovery
+            data={data}
+            busy={busy}
+            restore={async (value) => {
+              if (!(await save(value))) return false;
+              remount((x) => x + 1);
+              n("");
+              return true;
+            }}
+          />
+        ) : page === 4 ? (
           <Customers
             data={data}
             save={save}
@@ -287,6 +318,8 @@ function App({ initial }: { initial: Data }) {
                         "Work underway, including testing",
                         "Waiting for feedback or confirmation",
                         "All completed cases, regardless of date",
+                        "Paused cases still counted as open",
+                        "Cancelled cases are excluded from open and completed totals",
                       ][i]
                     }
                     disabled={!!archive}
@@ -535,7 +568,10 @@ function App({ initial }: { initial: Data }) {
                           .join("; ") || "Saved"
                       : "Created · " + edit.status),
                 ],
-                closed: edit.status === "Completed" ? edit.closed || day() : "",
+                closed:
+                  edit.status === "Completed"
+                    ? edit.closed || (old?.status === "Completed" ? "" : day())
+                    : "",
               };
               if (
                 !(await save({
@@ -567,6 +603,7 @@ function App({ initial }: { initial: Data }) {
                 "openedBy",
                 "assigned",
                 "advised",
+                ...(edit.status === "Completed" ? ["closed" as const] : []),
                 "opportunity",
                 "action",
                 "comments",
@@ -586,6 +623,7 @@ function App({ initial }: { initial: Data }) {
                     openedBy: "Opened by",
                     assigned: "Assigned on",
                     advised: "Advised date",
+                    closed: "Finished date",
                     opportunity: "Opportunity ID",
                     action: "Corrective action",
                   } as Record<string, string>
@@ -604,7 +642,13 @@ function App({ initial }: { initial: Data }) {
                 ) : (
                   <input
                     type={
-                      ["due", "opened", "assigned", "advised"].includes(k)
+                      [
+                        "due",
+                        "opened",
+                        "assigned",
+                        "advised",
+                        "closed",
+                      ].includes(k)
                         ? "date"
                         : k === "hours"
                           ? "number"

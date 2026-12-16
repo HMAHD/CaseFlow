@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — Preview
+
+- Remap columns on individual case sheets and compare corrections with the original row.
+- Review ambiguous dates and distinguish on-hold, cancelled and completed work.
+- Preview and restore ten earlier desktop saves. Export and validate portable JSON backups.
+
 ## 0.4.0 — Preview
 
 - Scan an entire Excel workbook and correct flagged rows before import.

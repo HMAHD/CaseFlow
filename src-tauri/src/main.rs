@@ -13,7 +13,15 @@ fn database(app: &tauri::AppHandle) -> Result<Connection, String> {
 fn init(db: &Connection) -> Result<(), String> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS workspace(
         id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, payload TEXT);
-        INSERT OR IGNORE INTO workspace VALUES(1,0,NULL);").map_err(|e| e.to_string())
+        INSERT OR IGNORE INTO workspace VALUES(1,0,NULL);
+        CREATE TABLE IF NOT EXISTS recovery(
+            revision INTEGER PRIMARY KEY, saved TEXT NOT NULL, payload TEXT NOT NULL);
+        CREATE TRIGGER IF NOT EXISTS snapshot_before_update BEFORE UPDATE ON workspace
+        WHEN OLD.payload IS NOT NULL BEGIN
+            INSERT INTO recovery VALUES(OLD.revision,datetime('now'),OLD.payload);
+            DELETE FROM recovery WHERE revision NOT IN
+                (SELECT revision FROM recovery ORDER BY revision DESC LIMIT 10);
+        END;").map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -38,7 +46,7 @@ fn save_workspace(app: tauri::AppHandle, revision: i64, payload: String) -> Resu
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace])
+        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace, list_recovery, read_recovery, export_backup])
         .run(tauri::generate_context!())
         .expect("Unable to launch CaseFlow");
 }
@@ -52,4 +60,48 @@ fn stale_window_cannot_replace_saved_data() {
     assert!(write(&db, 0, "stale".into()).is_err());
     let saved: String = db.query_row("SELECT payload FROM workspace", [], |r| r.get(0)).unwrap();
     assert_eq!(saved, "first");
+}
+
+#[tauri::command]
+fn list_recovery(app: tauri::AppHandle) -> Result<Vec<(i64,String)>,String> {
+    let db = database(&app)?;
+    let mut stmt = db.prepare("SELECT revision,saved FROM recovery ORDER BY revision DESC")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt.query_map([], |r| Ok((r.get(0)?,r.get(1)?))).map_err(|e| e.to_string())?;
+    rows.collect::<Result<Vec<_>,_>>().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn read_recovery(app: tauri::AppHandle, revision: i64) -> Result<String,String> {
+    database(&app)?.query_row("SELECT payload FROM recovery WHERE revision=?1",
+        [revision], |r| r.get(0)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn export_backup(payload: String) -> Result<bool,String> {
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_file_name("CaseFlow-backup.json").add_filter("JSON", &["json"])
+        .save_file().await else { return Ok(false) };
+    let path = file.path().with_extension("json");
+    use std::io::Write;
+    let mut out = std::fs::OpenOptions::new().write(true).create_new(true).open(path)
+        .map_err(|e| format!("Choose a new backup filename. {e}"))?;
+    out.write_all(payload.as_bytes()).and_then(|_| out.sync_all()).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[test]
+fn retains_ten_previous_saves_and_can_undo_a_restore() {
+    let db = Connection::open_in_memory().unwrap();
+    init(&db).unwrap();
+    for i in 0..13 { write(&db,i,i.to_string()).unwrap(); }
+    assert!(write(&db,0,"stale".into()).is_err());
+    let range:(i64,i64,i64) = db.query_row(
+        "SELECT COUNT(*),MIN(revision),MAX(revision) FROM recovery",[],
+        |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+    assert_eq!(range,(10,3,12));
+    let old:String=db.query_row("SELECT payload FROM recovery WHERE revision=3",[],|r|r.get(0)).unwrap();
+    write(&db,13,old).unwrap();
+    let previous:String=db.query_row("SELECT payload FROM recovery WHERE revision=13",[],|r|r.get(0)).unwrap();
+    assert_eq!(previous,"12");
 }

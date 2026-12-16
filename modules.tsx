@@ -148,14 +148,93 @@ export function Customers({
 
 const cell = (v: unknown) =>
   v instanceof Date ? v.toISOString().slice(0, 10) : String(v ?? "").trim();
+const dateFields = ["opened", "assigned", "advised", "due", "closed"] as const;
+function dateValue(text: string, epoch1904: boolean) {
+  if (
+    /^\d{5}(?:\.\d+)?$/.test(text) &&
+    Number(text) >= 20000 &&
+    Number(text) < 70000
+  ) {
+    const epoch = epoch1904 ? Date.UTC(1904, 0, 1) : Date.UTC(1899, 11, 30);
+    return new Date(epoch + Math.floor(Number(text)) * 86400000)
+      .toISOString()
+      .slice(0, 10);
+  }
+  if (!text) return "";
+  const iso = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  const local = text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})$/);
+  if (iso)
+    return [iso[1], iso[2].padStart(2, "0"), iso[3].padStart(2, "0")].join("-");
+  if (local && (+local[1] > 12 || +local[1] === +local[2]))
+    return [
+      local[3],
+      local[2].padStart(2, "0"),
+      local[1].padStart(2, "0"),
+    ].join("-");
+  return text;
+}
+function validDate(s: string) {
+  if (!s) return true;
+  const d = new Date(s + "T00:00:00Z");
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+    Number.isFinite(+d) &&
+    d.toISOString().slice(0, 10) === s
+  );
+}
+function groupStatus(raw: string) {
+  return /^on hold$/i.test(raw)
+    ? "On hold"
+    : /^cancelled$|^canceled$/i.test(raw)
+      ? "Cancelled"
+      : /^(completed|closed|done)$/i.test(raw)
+        ? "Completed"
+        : /^(new|not started|pending|pending quote)$/i.test(raw)
+          ? "Pending"
+          : /^(in progress|in analysis|uat|in testing)$/i.test(raw)
+            ? "In progress"
+            : /^(awaiting feedback|waiting|completed.*waiting.*confirmation)$/i.test(
+                  raw,
+                )
+              ? "Waiting"
+              : "";
+}
+function normalizePriority(urgency: string) {
+  return (
+    priorities.find((p) => p.toLowerCase() === urgency.toLowerCase()) || urgency
+  );
+}
+const mapFields = {
+  id: "Case ID",
+  status: "Status",
+  priority: "Priority",
+  assigned: "Assigned on",
+  advised: "Advised date",
+  customer: "Customer",
+  owner: "Owner",
+  hours: "Effort hours",
+  due: "Due date",
+  opened: "Opened on",
+  closed: "Finished date",
+  comments: "Comments",
+  unit: "Business unit",
+  title: "Description",
+};
 type Entry = {
+  epoch1904: boolean;
+  source: Record<string, string>;
   sheet: string;
   line: number;
   raw: string;
   row: Ticket;
   excluded?: boolean;
 };
-function parse(grid: unknown[][], sheet: string, rowMap: number[]) {
+function parse(
+  grid: unknown[][],
+  sheet: string,
+  rowMap: number[],
+  epoch1904: boolean,
+) {
   const i = grid.findIndex((r) => r.some((v) => /^case id$/i.test(cell(v))));
   if (i < 0) return [];
   const keys = grid[i].map((x) => cell(x).toLowerCase().replace(/\s+/g, " "));
@@ -169,20 +248,17 @@ function parse(grid: unknown[][], sheet: string, rowMap: number[]) {
       title = get(/request description|short description/),
       raw = get(/^status$/);
     if (!title && !id && !raw) return;
-    const status = /^(completed|closed|done)$/i.test(raw)
-      ? "Completed"
-      : /^(new|not started|pending|pending quote)$/i.test(raw)
-        ? "Pending"
-        : /^(in progress|in analysis|uat|in testing)$/i.test(raw)
-          ? "In progress"
-          : /^(awaiting feedback|waiting|completed.*waiting.*confirmation)$/i.test(
-                raw,
-              )
-            ? "Waiting"
-            : "";
+    const status = groupStatus(raw),
+      priority = normalizePriority(get(/^priority$/));
     const hours = get(/^(support )?effort (hrs|hours)|^effort \(hrs\)/);
-    const priority = get(/^priority$/);
+    const asDate = (text: string) => dateValue(text, epoch1904);
+    const source: Record<string, string> = {};
+    keys.forEach((k, col) => {
+      if (k) source[col + 1 + " · " + cell(grid[i][col])] = cell(r[col]);
+    });
     entries.push({
+      epoch1904,
+      source,
       sheet,
       line: (rowMap[i + j + 1] ?? i + j + 1) + 1,
       raw,
@@ -194,10 +270,13 @@ function parse(grid: unknown[][], sheet: string, rowMap: number[]) {
         status,
         priority,
         hours,
-        opened: get(/^opened on$/),
+        opened: asDate(get(/^opened on$|^actual start date$/)),
+        due: asDate(
+          get(/^due date$|^expected delivery date$|^planned complet/),
+        ),
         openedBy: get(/^opened by$/),
-        assigned: get(/^(assigned|assgined) on$/),
-        advised: get(/^advised date$/),
+        assigned: asDate(get(/^(assigned|assgined) on$/)),
+        advised: asDate(get(/^advised date$/)),
         unit: get(/^(business unit|module)$/),
         action: get(/^corrective action/),
         comments: get(/ comments$|^comments$/),
@@ -205,7 +284,9 @@ function parse(grid: unknown[][], sheet: string, rowMap: number[]) {
         kind: get(/^case type$/),
         note: get(/^friday note/),
         closed:
-          status === "Completed" ? get(/^finished date|^actual complet/) : "",
+          status === "Completed"
+            ? asDate(get(/^finished date|^actual complet/))
+            : "",
         history: [
           "Imported · " +
             sheet +
@@ -219,7 +300,14 @@ function parse(grid: unknown[][], sheet: string, rowMap: number[]) {
   });
   return entries;
 }
-const statuses = ["Pending", "In progress", "Waiting", "Completed"];
+const statuses = [
+  "Pending",
+  "In progress",
+  "Waiting",
+  "Completed",
+  "On hold",
+  "Cancelled",
+];
 const priorities = ["High", "Medium", "Low"];
 export const caseKey = (t: Ticket) =>
   JSON.stringify([t.customer.trim().toLowerCase(), t.id.trim().toLowerCase()]);
@@ -230,6 +318,8 @@ function problem(t: Ticket, ids: Set<string>) {
   if (!t.customer.trim()) return "Missing customer";
   if (!statuses.includes(t.status)) return "Unknown status";
   if (!priorities.includes(t.priority)) return "Check priority";
+  for (const k of dateFields)
+    if (!validDate(t[k] || "")) return "Check date · " + k;
   if (t.hours && (!/^\d+(\.\d+)?$/.test(t.hours) || !Number.isFinite(+t.hours)))
     return "Check effort";
   return "";
@@ -247,6 +337,53 @@ export function Importer({ data, save, busy }: Props) {
     [limit, more] = useState(40),
     [draft, edit] = useState<Entry | null>(null),
     [index, at] = useState(0);
+  const [mappingSheet, setSheet] = useState("");
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const source = entries.find((t) => t.sheet === mappingSheet)?.source;
+  function applyMapping() {
+    const fields = Object.entries(mapping).filter(([, v]) => v);
+    if (!fields.length || !source) return;
+    const affected = entries.filter((t) => t.sheet === mappingSheet).length;
+    if (
+      !confirm(
+        "Replace selected fields on " +
+          affected +
+          " pending rows in " +
+          mappingSheet +
+          "? This includes previous corrections.",
+      )
+    )
+      return;
+    set(
+      entries.map((t) => {
+        if (t.sheet !== mappingSheet) return t;
+        const row = { ...t.row };
+        const raw = mapping.status ? t.source[mapping.status] || "" : t.raw;
+        if (mapping.status) row.status = groupStatus(raw);
+        for (const [key, column] of fields) {
+          if (key === "status") continue;
+          const value = t.source[column] || "";
+          row[key] =
+            key === "closed" && row.status !== "Completed"
+              ? ""
+              : dateFields.includes(key)
+                ? dateValue(value, t.epoch1904)
+                : key === "priority"
+                  ? normalizePriority(value)
+                  : value;
+        }
+        if (row.status !== "Completed") row.closed = "";
+        row.history = [
+          ...(row.history || []),
+          "Mapped " + fields.map(([k, c]) => k + " from " + c).join(", "),
+        ];
+        return { ...t, row, raw };
+      }),
+    );
+    msg("Rechecked " + affected + " rows after mapping.");
+    setMapping({});
+    reset(0);
+  }
   const known = new Set(data.rows.map((r) => caseKey(r)));
   const groups = entries.map((entry, i) => {
     const issue = problem(entry.row, known);
@@ -283,6 +420,8 @@ export function Importer({ data, save, busy }: Props) {
       !confirm("Replace the current import list and its corrections?")
     )
       return;
+    setSheet("");
+    setMapping({});
     name(f.name);
     msg("");
     set([]);
@@ -331,6 +470,7 @@ export function Importer({ data, save, busy }: Props) {
             numbers.map((n) => sparse.get(n)!),
             s,
             numbers.map((n) => n - 1),
+            !!props.epoch1904,
           );
           if (items.length) all.push(...items);
           else other.push(s + " — no case rows");
@@ -400,6 +540,56 @@ export function Importer({ data, save, busy }: Props) {
       )}
       {entries.length > 0 && (
         <>
+          <details>
+            <summary>Check column mapping</summary>
+            <p>
+              Override fields on one worksheet before importing. Leave a field
+              unchanged to keep corrections. Empty source cells clear mapped
+              values.
+            </p>
+            <select
+              aria-label="Mapping worksheet"
+              value={mappingSheet}
+              onChange={(ev) => {
+                setSheet(ev.target.value);
+                setMapping({});
+              }}
+            >
+              <option value="">Choose sheet</option>
+              {Array.from(new Set(entries.map((t) => t.sheet))).map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+            {source && (
+              <>
+                <div className="mapping">
+                  {Object.entries(mapFields).map(([k, title]) => (
+                    <label key={k}>
+                      {title}
+                      <select
+                        aria-label={"Map " + title}
+                        value={mapping[k] || ""}
+                        onChange={(ev) =>
+                          setMapping({ ...mapping, [k]: ev.target.value })
+                        }
+                      >
+                        <option value="">Keep current value</option>
+                        {Object.keys(source).map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+                <button
+                  disabled={busy || !Object.values(mapping).some(Boolean)}
+                  onClick={applyMapping}
+                >
+                  Apply and recheck
+                </button>
+              </>
+            )}
+          </details>
           <div className="tabs">
             {["Ready", "Review", "Excluded"].map((label, i) => (
               <button
@@ -594,6 +784,9 @@ export function Importer({ data, save, busy }: Props) {
                 "status",
                 "priority",
                 "hours",
+                ...dateFields.filter(
+                  (k) => k !== "closed" || draft.row.status === "Completed",
+                ),
               ] as const
             ).map((k) => {
               const values =
@@ -614,6 +807,11 @@ export function Importer({ data, save, busy }: Props) {
                       status: "Status",
                       priority: "Priority",
                       hours: "Hours",
+                      opened: "Opened on",
+                      assigned: "Assigned on",
+                      advised: "Advised date",
+                      due: "Due date",
+                      closed: "Finished date",
                     }[k]
                   }
                   {values ? (
@@ -626,11 +824,25 @@ export function Importer({ data, save, busy }: Props) {
                   ) : k === "title" ? (
                     <textarea value={draft.row[k]} onChange={change} />
                   ) : (
-                    <input value={draft.row[k] || ""} onChange={change} />
+                    <input
+                      placeholder={
+                        dateFields.includes(k) ? "YYYY-MM-DD" : undefined
+                      }
+                      value={draft.row[k] || ""}
+                      onChange={change}
+                    />
                   )}
                 </label>
               );
             })}
+            <details>
+              <summary>Original Excel values</summary>
+              {Object.entries(draft.source).map(([k, v]) => (
+                <p key={k}>
+                  {k} — {v || "Blank"}
+                </p>
+              ))}
+            </details>
             <span className="wide late" role="alert">
               {error}
             </span>
