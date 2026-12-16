@@ -1,0 +1,8 @@
+dist/
+node_modules/
+target/
+*.xlsx
+*.db
+*.sqlite*
+.env*
+*.key
