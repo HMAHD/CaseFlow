@@ -1,9 +1,9 @@
-# Personal Edition preview
+# Personal Edition 1.0.0
 
-## Upgrading from 0.9.3 or earlier
+## Installation and upgrades
 
 1. Export a workspace backup and finish any open import review or meeting draft. Drafts, workbook files and activation are separate from portable workspace data.
-2. Install on the same operating-system account. On first upgrade, CaseFlow uses SQLite to create and check a local Before-094 backup before adding the activation table. The backup and live database are unencrypted. Keep them in approved storage.
+2. Install on the same operating-system account. On the first upgrade from a pre-0.9.4 database, CaseFlow uses SQLite to create and check a local Before-094 backup before adding the activation table. The backup and live database are unencrypted. Keep them in approved storage.
 3. Copy the device code from the activation screen. It is a one-way digest of the platform identifier and home directory. Send only the code and licensed name to the issuer. CaseFlow does not contact an activation server.
 4. Import the device-specific JSON on that computer. The earlier portable identity file cannot activate a desktop installation. The device code and registered name appear in Settings → About.
 5. Confirm the workspace counts, archives and Excel comparisons before updating a workbook. If activation fails, use Export backup. Keep the original database and verify the replacement licence before restoring a backup.

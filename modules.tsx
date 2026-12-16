@@ -1158,7 +1158,13 @@ export async function scanBook(buffer: ArrayBuffer, scan: (s: string) => void) {
         /<row\b[^>]*>(?:\s*<c\b[^>]*\/>)+\s*<\/row>/g,
         "",
       );
-      const parsed = parseSheet(source, xml, strings, styles, props, {});
+      // Some writers emit an empty inline-string cell without an <is> element.
+      // Treat only empty cells as blank in the scan, never modify the source archive.
+      const normalized = source.replace(
+        /<c\b(?=[^>]*\bt=["']inlineStr["'])[^>]*(?:\/>|>\s*<\/c>)/g,
+        "",
+      );
+      const parsed = parseSheet(normalized, xml, strings, styles, props, {});
       // Preserve worksheet coordinates without allocating the full Excel used range.
       const sparse = new Map<number, unknown[]>();
       for (const c of parsed.cells) {

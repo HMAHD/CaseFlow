@@ -10,6 +10,8 @@ second=w.create_sheet('Beta')
 second.append([c.value for c in s[1]])
 second.append(['YY','Another case','Pending','Low',1])
 second.append(['XX','Cross sheet duplicate','Completed','High',0])
+second['F1']='Comments'
+second['F2']=''
 w.create_sheet('Summary')
 w.save('dist/test.xlsx')
 with sync_playwright() as pw:

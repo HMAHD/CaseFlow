@@ -1,62 +1,43 @@
-# CaseFlow
+# CaseFlow · Personal Edition
 
-**From a workbook full of support cases to a Friday review you can revisit.**
+Track support cases and change requests throughout the week, then turn Friday’s decisions into an archived report.
 
-CaseFlow is a desktop workspace for the person who tracks support requests across customers. Import an Excel workbook, follow up on cases throughout the week, then save the decisions and numbers from Friday’s meeting.
+**Version 1.0.0** · Windows x64 and universal macOS · React, TypeScript, Rust, Tauri and SQLite
 
-[**Download v0.6.0**](https://github.com/HMAHD/CaseFlow/releases/tag/v0.6.0) · [Import guide](docs/guide.md#import-a-workbook) · [Friday review](docs/guide.md#run-the-friday-meeting) · [Roadmap](docs/roadmap.md)
+[Releases](https://github.com/HMAHD/CaseFlow/releases) · [Operator guide](docs/guide.md) · [Activation](docs/personal-edition.md) · [Release notes](docs/release-notes.md) · [Build checks](https://github.com/HMAHD/CaseFlow/actions)
 
-![CaseFlow overview with status counts, open cases by customer, the Friday summary and cases needing attention](docs/images/dashboard.png)
+![Overview with fictional practice data](docs/images/dashboard.png)
 
-## Get the desktop preview
+## Start here
 
-| Platform | Download | Install |
-| --- | --- | --- |
-| macOS · Intel and Apple Silicon | [Universal DMG](https://github.com/HMAHD/CaseFlow/releases/download/v0.6.0/CaseFlow-0.6.0-macOS-universal.dmg) | Open the disk image and drag CaseFlow to Applications. |
-| Windows · x64 | [Setup EXE](https://github.com/HMAHD/CaseFlow/releases/download/v0.6.0/CaseFlow_0.6.0_x64-setup.exe) | Run the installer and follow the setup prompts. |
+1. When 1.0.0 is published, choose **CaseFlow-1.0.0-Windows-x64-Setup.exe** or **CaseFlow-1.0.0-macOS-universal.dmg**. Confirm the version and checksums. A source archive cannot install the application.
+2. Export your existing workspace before upgrading. Use the same computer and operating-system account. Obtain a signed device licence from the issuer.
+3. Start with a disposable workbook. Review the sheet mappings, skipped rows and counts before committing an import.
+4. Try the complete Friday workflow. Save a snapshot and reopen it in Archive before sharing a report.
 
-The Mac preview is ad hoc signed without Apple notarization. The Windows installer is unsigned. [SHA-256 checksums](https://github.com/HMAHD/CaseFlow/releases/download/v0.6.0/SHA256SUMS.txt) are available for both downloads.
+## What you can do
 
-> [!IMPORTANT]
-> **Use sample data for this preview.** Imported cases join the demo workspace on this device. CaseFlow can save a separate Excel copy. The original workbook and SharePoint remain unchanged.
+| Workspace | Tasks |
+|---|---|
+| Overview and All cases | Drill into workloads, search and sort, save a view, edit cases and track status changes |
+| Customers and Change requests | Record contacts, estimate contract balances and plan effort |
+| Excel import | Scan the workbook, correct filtered rows, save sheet profiles and resume unfinished reviews |
+| Excel copy | Compare field changes, preserve protected cells, save a new copy or opt into guarded Windows replacement |
+| Friday review and Archive | Record actions, carry forward unfinished work and export PDF through Print, XLSX or PNG |
+| Backup & restore | Export a portable backup with optional password protection or recover a recent desktop revision |
 
-## Try one week in CaseFlow
+## Operational limits
 
-1. **Find a case.** Open the dashboard and click a customer bar to see that customer’s open cases.
-2. **Record progress.** Open a case, choose an owner, enter a due date and add the next action. Save the change and check its history.
-3. **Prepare the meeting.** Open **Friday review**, check outstanding work and write down decisions. Choose **Save snapshot**.
-4. **Check the record.** Change a live case, then open the saved review in **Archive**. The earlier status stays intact. Use **Print / Save PDF** to share the report.
+One named operator uses one local workspace. Windows automatic updates start disabled. Only eligible edits to existing linked cases can replace the approved local XLSX. Review new rows, conflicts and unmapped fields separately. OneDrive manages cloud delivery. Verify the SharePoint version independently. There is no direct Microsoft Graph connection or multi-user reconciliation.
 
-## Protect your work
-
-Use **Backup & restore** before importing. The desktop app retains ten previous saves. Export a separate JSON backup for device loss or transfer. [Backup and restore guide](docs/guide.md#back-up-and-restore)
-
-## Bring in a workbook
-
-Choose **Import Excel** once. CaseFlow scans every worksheet and separates valid cases from rows that need a decision. You can [adjust column mapping](docs/guide.md#check-column-mapping), fix a missing priority, review a duplicate ID or exclude a historical sheet without editing the original file.
-
-![Import review showing a duplicate case ID and an unknown status with individual Fix and Exclude actions](docs/images/review.png)
-
-**Filters change what you see.** The import button saves every ready case across all sheets. Use **Exclude matching** to leave a group out.
-
-## Compare before saving
-
-Choose **Excel copy** and open the latest workbook. Check the Excel and CaseFlow values side by side. Select the changes to include, then save under a fresh filename. [How conflicts and protected cells work](docs/guide.md#save-an-excel-copy)
-
-![Review of case edits, an owner conflict and a protected formula](docs/images/compare.png)
+The database, local recovery files, drafts and reports can contain sensitive records. Use approved storage. Do not upload company workbooks, licences, signing keys, case screenshots or backups to public issues.
 
 ## Documentation
 
-| Guide | What it covers |
-| --- | --- |
-| [Using CaseFlow](docs/guide.md) | Workbook columns, corrections, customer hours, change requests and Friday reports |
-| [Architecture and data](docs/architecture.md) | Desktop storage, case identity, snapshots and the proposed SharePoint workflow |
-| [Build, test and release](docs/development.md) | Local setup, smoke tests, packaging and release checks |
-| [Product roadmap](docs/roadmap.md) | Planned features, open decisions and the single-user licensing proposal |
-| [Version history](https://github.com/HMAHD/CaseFlow/blob/v0.6.0/CHANGELOG.md) | Changes through v0.6.0 |
+- [Daily use and troubleshooting](docs/guide.md)
+- [Windows workbook connection](docs/folder-sync.md)
+- [Architecture and data boundaries](docs/architecture.md)
+- [Build, tests and publication](docs/development.md)
+- [Release checks](docs/release-checks.md) · [Remaining work](docs/roadmap.md) · [Change history](CHANGELOG.md)
 
-These guides describe the [v0.6.0 preview source](https://github.com/HMAHD/CaseFlow/tree/v0.6.0). The default branch may contain an earlier application build.
-
-## Report a problem
-
-[Open an issue](https://github.com/HMAHD/CaseFlow/issues/new) with your operating system, CaseFlow version, steps to reproduce, and expected and actual results. This repository is public. Use invented customer names and case descriptions, and remove private details from screenshots.
+Developed by AIAPP.lk. For another device or organisation, use **Settings → Request a Quotation**.
