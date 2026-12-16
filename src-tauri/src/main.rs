@@ -46,7 +46,7 @@ fn save_workspace(app: tauri::AppHandle, revision: i64, payload: String) -> Resu
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace, list_recovery, read_recovery, export_backup])
+        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace, list_recovery, read_recovery, export_backup, export_workbook])
         .run(tauri::generate_context!())
         .expect("Unable to launch CaseFlow");
 }
@@ -104,4 +104,42 @@ fn retains_ten_previous_saves_and_can_undo_a_restore() {
     write(&db,13,old).unwrap();
     let previous:String=db.query_row("SELECT payload FROM recovery WHERE revision=13",[],|r|r.get(0)).unwrap();
     assert_eq!(previous,"12");
+}
+
+#[tauri::command]
+async fn export_workbook(request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+    let bytes = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
+        _ => return Err("Expected an Excel workbook".into()),
+    };
+    if !bytes.starts_with(b"PK\x03\x04") {
+        return Err("Invalid workbook".into());
+    }
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_file_name("CaseFlow-reviewed.xlsx").add_filter("Excel", &["xlsx"])
+        .save_file().await else { return Ok(false) };
+    let path = file.path().with_extension("xlsx");
+    save_new_workbook(&path, &bytes)?;
+    Ok(true)
+}
+
+fn save_new_workbook(path: &std::path::Path, bytes: &[u8]) -> Result<(),String> {
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new().create_new(true).write(true).open(path)
+        .map_err(|e| format!("Choose a new workbook name. {e}"))?;
+    file.write_all(bytes).and_then(|_| file.sync_all()).map_err(|e| e.to_string())?;
+    drop(file);
+    if std::fs::read(path).map_err(|e| e.to_string())? != bytes {
+        return Err("Saved file verification failed".into());
+    }
+    Ok(())
+}
+
+#[test]
+fn export_never_overwrites_existing_file() {
+    let path=std::env::temp_dir().join(format!("caseflow-test-{}.xlsx",std::process::id()));
+    save_new_workbook(&path,b"first").unwrap();
+    assert!(save_new_workbook(&path,b"replacement").is_err());
+    assert_eq!(std::fs::read(&path).unwrap(),b"first");
+    std::fs::remove_file(path).unwrap();
 }

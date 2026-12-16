@@ -564,3 +564,13 @@ aside {
     grid-template-columns: repeat(4, 1fr);
   }
 }
+.value {
+  max-width: 240px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.scroll td input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #185eca;
+}

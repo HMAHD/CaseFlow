@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 — Preview
+
+- Compare existing Excel case cells against local edits and original import values.
+- Review conflicts and protect formulas, merged cells and external-only changes.
+- Export selected edits to a verified new XLSX file. No row insertion or SharePoint write-back.
+
 ## 0.5.0 — Preview
 
 - Remap columns on individual case sheets and compare corrections with the original row.

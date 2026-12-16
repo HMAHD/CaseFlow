@@ -220,7 +220,11 @@ const mapFields = {
   unit: "Business unit",
   title: "Description",
 };
-type Entry = {
+export type Entry = {
+  columns: Record<string, string>;
+  path: string;
+  initial: Record<string, string>;
+
   epoch1904: boolean;
   source: Record<string, string>;
   sheet: string;
@@ -241,6 +245,33 @@ function parse(
   if (!keys.some((k) => /request description|short description/.test(k)))
     return [];
   const entries: Entry[] = [];
+  const columns: Record<string, string> = {};
+  const patterns = {
+    id: /^case id$/,
+    title: /request description|short description/,
+    customer: /^customer$/,
+    status: /^status$/,
+    priority: /^priority$/,
+    owner: /^(assigned to|assignee)$/,
+    hours: /^(support )?effort (hrs|hours)|^effort \(hrs\)/,
+    opened: /^opened on$|^actual start date$/,
+    due: /^due date$|^expected delivery date$|^planned complet/,
+    openedBy: /^opened by$/,
+    assigned: /^(assigned|assgined) on$/,
+    advised: /^advised date$/,
+    unit: /^(business unit|module)$/,
+    action: /^corrective action/,
+    comments: / comments$|^comments$/,
+    opportunity: /^opportunity/,
+    kind: /^case type$/,
+    note: /^friday note/,
+    closed: /^finished date|^actual complet/,
+  };
+  for (const [field, pattern] of Object.entries(patterns)) {
+    const col = keys.findIndex((h) => pattern.test(h));
+    if (col >= 0) columns[field] = col + 1 + " · " + cell(grid[i][col]);
+  }
+
   grid.slice(i + 1).forEach((r, j) => {
     const get = (pattern: RegExp) =>
       cell(r[keys.findIndex((h) => pattern.test(h))]);
@@ -257,6 +288,9 @@ function parse(
       if (k) source[col + 1 + " · " + cell(grid[i][col])] = cell(r[col]);
     });
     entries.push({
+      columns,
+      path: "",
+      initial: {},
       epoch1904,
       source,
       sheet,
@@ -298,6 +332,9 @@ function parse(
       },
     });
   });
+  for (const e of entries)
+    for (const field of Object.keys(e.columns))
+      e.initial[field] = e.row[field] || "";
   return entries;
 }
 const statuses = [
@@ -377,7 +414,13 @@ export function Importer({ data, save, busy }: Props) {
           ...(row.history || []),
           "Mapped " + fields.map(([k, c]) => k + " from " + c).join(", "),
         ];
-        return { ...t, row, raw };
+        const columns = { ...t.columns },
+          initial = { ...t.initial };
+        for (const [k, v] of fields) {
+          columns[k] = v;
+          initial[k] = row[k] || "";
+        }
+        return { ...t, row, raw, columns, initial };
       }),
     );
     msg("Rechecked " + affected + " rows after mapping.");
@@ -430,54 +473,7 @@ export function Importer({ data, save, busy }: Props) {
     scan("Opening workbook…");
     try {
       const buffer = await f.arrayBuffer();
-      // The locked XLSX reader normally decompresses the full file once per sheet. Reuse the archive and shared XML within this scan only.
-      const contents = await unpack(buffer);
-      const xml = {
-        createDocument(text: string) {
-          return new DOMParser().parseFromString(text.trim(), "text/xml");
-        },
-      };
-      const paths = parseFilePaths(contents["xl/_rels/workbook.xml.rels"], xml);
-      const props = parseProperties(contents["xl/workbook.xml"], xml);
-      const strings = paths.sharedStrings
-        ? parseSharedStrings(contents[paths.sharedStrings], xml)
-        : [];
-      const styles = paths.styles
-        ? parseStyles(contents[paths.styles], xml)
-        : {};
-      const sheets = props.sheets;
-      const all: Entry[] = [],
-        other: string[] = [];
-      for (const [i, { name: s, relationId }] of sheets.entries()) {
-        scan("Scanning " + (i + 1) + " / " + sheets.length + " · " + s);
-        await new Promise((r) => setTimeout(r, 0));
-        try {
-          // Strip rows made exclusively of empty formatted cells before building the DOM.
-          const source = contents[paths.sheets[relationId]].replace(
-            /<row\b[^>]*>(?:\s*<c\b[^>]*\/>)+\s*<\/row>/g,
-            "",
-          );
-          const parsed = parseSheet(source, xml, strings, styles, props, {});
-          // Preserve worksheet coordinates without allocating the full Excel used range.
-          const sparse = new Map<number, unknown[]>();
-          for (const c of parsed.cells) {
-            if (c.value == null) continue;
-            if (!sparse.has(c.row)) sparse.set(c.row, []);
-            sparse.get(c.row)![c.column - 1] = c.value;
-          }
-          const numbers = Array.from(sparse.keys()).sort((a, b) => a - b);
-          const items = parse(
-            numbers.map((n) => sparse.get(n)!),
-            s,
-            numbers.map((n) => n - 1),
-            !!props.epoch1904,
-          );
-          if (items.length) all.push(...items);
-          else other.push(s + " — no case rows");
-        } catch {
-          other.push(s + " — unable to read");
-        }
-      }
+      const { all, other } = await scanBook(buffer, scan);
       set(all);
       skip(other);
       if (!all.length)
@@ -492,7 +488,17 @@ export function Importer({ data, save, busy }: Props) {
   }
   async function commit() {
     if (!ready.length || busy) return;
-    const records = ready.map(({ entry }) => entry.row);
+    const records = ready.map(({ entry: t }) => ({
+      ...t.row,
+      excelLink: JSON.stringify({
+        sheet: t.sheet,
+        columns: t.columns,
+        initial: t.initial,
+        raw: Object.fromEntries(
+          Object.entries(t.columns).map(([k, v]) => [k, t.source[v]]),
+        ),
+      }),
+    }));
     if (await save({ ...data, rows: [...records, ...data.rows] })) {
       set(groups.filter((g) => g.group !== 0).map((g) => g.entry));
       reset(review.length ? 1 : 2);
@@ -857,4 +863,55 @@ export function Importer({ data, save, busy }: Props) {
       )}
     </section>
   );
+}
+
+export async function scanBook(buffer: ArrayBuffer, scan: (s: string) => void) {
+  // The locked XLSX reader normally decompresses the full file once per sheet. Reuse the archive and shared XML within this scan only.
+  const contents = await unpack(buffer);
+  const xml = {
+    createDocument(text: string) {
+      return new DOMParser().parseFromString(text.trim(), "text/xml");
+    },
+  };
+  const paths = parseFilePaths(contents["xl/_rels/workbook.xml.rels"], xml);
+  const props = parseProperties(contents["xl/workbook.xml"], xml);
+  const strings = paths.sharedStrings
+    ? parseSharedStrings(contents[paths.sharedStrings], xml)
+    : [];
+  const styles = paths.styles ? parseStyles(contents[paths.styles], xml) : {};
+  const sheets = props.sheets;
+  const all: Entry[] = [],
+    other: string[] = [];
+  for (const [i, { name: s, relationId }] of sheets.entries()) {
+    scan("Scanning " + (i + 1) + " / " + sheets.length + " · " + s);
+    await new Promise((r) => setTimeout(r, 0));
+    try {
+      // Strip rows made exclusively of empty formatted cells before building the DOM.
+      const source = contents[paths.sheets[relationId]].replace(
+        /<row\b[^>]*>(?:\s*<c\b[^>]*\/>)+\s*<\/row>/g,
+        "",
+      );
+      const parsed = parseSheet(source, xml, strings, styles, props, {});
+      // Preserve worksheet coordinates without allocating the full Excel used range.
+      const sparse = new Map<number, unknown[]>();
+      for (const c of parsed.cells) {
+        if (c.value == null) continue;
+        if (!sparse.has(c.row)) sparse.set(c.row, []);
+        sparse.get(c.row)![c.column - 1] = c.value;
+      }
+      const numbers = Array.from(sparse.keys()).sort((a, b) => a - b);
+      const items = parse(
+        numbers.map((n) => sparse.get(n)!),
+        s,
+        numbers.map((n) => n - 1),
+        !!props.epoch1904,
+      );
+      for (const item of items) item.path = paths.sheets[relationId];
+      if (items.length) all.push(...items);
+      else other.push(s + " — no case rows");
+    } catch {
+      other.push(s + " — unable to read");
+    }
+  }
+  return { all, other };
 }
