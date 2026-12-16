@@ -1,7 +1,16 @@
+import { Customers, Importer, steps, total, type Profile } from "./modules";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 const states = ["Pending", "In progress", "Waiting", "Completed"];
-const pages = ["Overview", "All cases", "Friday review", "Archive"];
+const pages = [
+  "Overview",
+  "All cases",
+  "Friday review",
+  "Archive",
+  "Customers",
+  "Change requests",
+  "Excel import",
+];
 const key = "caseflow-preview-v1";
 const now = new Date();
 function day(delta = 0) {
@@ -38,10 +47,20 @@ const sample = [
   note: i === 1 ? "Awaiting customer approval" : "",
   closed: [4, 7, 10].includes(i) ? day() : "",
 }));
-type Ticket = (typeof sample)[number] & {
+export type Ticket = (typeof sample)[number] & {
   due?: string;
   hours?: string;
   kind?: string;
+  opened?: string;
+  openedBy?: string;
+  assigned?: string;
+  advised?: string;
+  unit?: string;
+  action?: string;
+  comments?: string;
+  opportunity?: string;
+  estimate?: string[];
+  history?: string[];
 };
 type Report = {
   start: string;
@@ -50,7 +69,7 @@ type Report = {
   notes: string;
   time: string;
 };
-type Data = { rows: Ticket[]; reports: Report[] };
+export type Data = { profiles?: Profile[]; rows: Ticket[]; reports: Report[] };
 
 const invoke = (window as any).__TAURI__?.core.invoke;
 let revision = 0;
@@ -125,12 +144,22 @@ function App({ initial }: { initial: Data }) {
     (x) => x.closed >= (archive?.start || start) && x.closed <= week,
   );
   const overdue = (x: Ticket) => x.due && x.due < day() && !x.closed;
-  const list = weekly
-    ? [...open, ...done]
-    : page === 0
-      ? open.filter((x) => x.priority === "High" || overdue(x) || !x.owner)
-      : visible;
-  const customers = Array.from(new Set(rows.map((x) => x.customer))).sort();
+  const list =
+    page === 5
+      ? rows.filter((x) => /^(cr|change request)$/i.test(x.kind || ""))
+      : weekly
+        ? [...open, ...done]
+        : page === 0
+          ? open.filter((x) => x.priority === "High" || overdue(x) || !x.owner)
+          : visible;
+  const customers = Array.from(
+    new Set([
+      ...rows.map((x) => x.customer),
+      ...(data.profiles || []).map((p) => p.name),
+    ]),
+  ).sort();
+  let next = 101 + rows.length;
+  while (rows.some((r) => r.id.toLowerCase() === "cf-" + next)) next++;
   const high = open.filter((x) => x.priority === "High").length;
   return (
     <>
@@ -145,7 +174,10 @@ function App({ initial }: { initial: Data }) {
             className={page === i ? "active" : ""}
             onClick={() => go(i)}
           >
-            <span aria-hidden="true" data-icon={["◫", "☷", "▣", "▤"][i]} />
+            <span
+              aria-hidden="true"
+              data-icon={["◫", "☷", "▣", "▤", "◎", "⇄", "⇩"][i]}
+            />
             {name}
           </button>
         ))}
@@ -163,14 +195,16 @@ function App({ initial }: { initial: Data }) {
             </small>
             <h1>{archive ? "Friday review" : pages[page]}</h1>
           </div>
-          {page < 2 ? (
+          {page < 2 || page === 5 ? (
             <button
               className="primary"
               onClick={() =>
                 e({
-                  id: "CF-" + (101 + rows.length),
+                  id: "CF-" + next,
                   title: "",
-                  customer: "",
+                  customer: client,
+                  kind: page === 5 ? "Change Request" : "Support",
+                  opened: day(),
                   owner: "",
                   priority: "Medium",
                   status: "Pending",
@@ -185,7 +219,19 @@ function App({ initial }: { initial: Data }) {
             <button onClick={() => go(3)}>Back to archive</button>
           ) : null}
         </header>
-        {page === 3 && !archive ? (
+        {page === 4 ? (
+          <Customers
+            data={data}
+            save={save}
+            busy={busy}
+            show={(c) => {
+              go(1);
+              choose(c);
+            }}
+          />
+        ) : page === 6 ? (
+          <Importer data={data} save={save} busy={busy} />
+        ) : page === 3 && !archive ? (
           <section>
             <h2>Saved reviews</h2>
             {!data.reports.length &&
@@ -200,7 +246,7 @@ function App({ initial }: { initial: Data }) {
           </section>
         ) : (
           <>
-            {page !== 1 && (
+            {page !== 1 && page !== 5 && (
               <div className="cards">
                 {["Open", ...states].map((s, i) => (
                   <button disabled={!!archive} key={s} onClick={() => go(1, s)}>
@@ -357,6 +403,9 @@ function App({ initial }: { initial: Data }) {
                       </td>
                       <td>
                         {x.title}
+                        {x.estimate && (
+                          <div>Estimated {total(x.estimate)} h</div>
+                        )}
                         <div>{x.note}</div>
                         {x.due && (
                           <div className={!archive && overdue(x) ? "late" : ""}>
@@ -403,6 +452,25 @@ function App({ initial }: { initial: Data }) {
               const old = rows.find((x) => x.id === edit.id);
               const item = {
                 ...edit,
+                customer: edit.customer.trim(),
+                history: [
+                  ...(edit.history || []),
+                  new Date().toLocaleString() +
+                    " · " +
+                    (old
+                      ? Object.keys(edit)
+                          .filter((k) => k !== "history" && old[k] !== edit[k])
+                          .map(
+                            (k) =>
+                              k +
+                              " · " +
+                              (old[k] || "—") +
+                              " → " +
+                              (edit[k] || "—"),
+                          )
+                          .join("; ") || "Saved"
+                      : "Created · " + edit.status),
+                ],
                 closed: edit.status === "Completed" ? edit.closed || day() : "",
               };
               if (
@@ -429,6 +497,15 @@ function App({ initial }: { initial: Data }) {
                 "status",
                 "due",
                 "hours",
+                "kind",
+                "unit",
+                "opened",
+                "openedBy",
+                "assigned",
+                "advised",
+                "opportunity",
+                "action",
+                "comments",
                 "note",
               ] as const
             ).map((k) => (
@@ -439,6 +516,14 @@ function App({ initial }: { initial: Data }) {
                     hours: "Effort (hours)",
                     note: "Next action",
                     title: "Case title",
+                    kind: "Case type",
+                    unit: "Business unit",
+                    opened: "Opened on",
+                    openedBy: "Opened by",
+                    assigned: "Assigned on",
+                    advised: "Advised date",
+                    opportunity: "Opportunity ID",
+                    action: "Corrective action",
                   } as Record<string, string>
                 )[k] || k}
                 {["priority", "status"].includes(k) ? (
@@ -455,11 +540,21 @@ function App({ initial }: { initial: Data }) {
                 ) : (
                   <input
                     type={
-                      k === "due" ? "date" : k === "hours" ? "number" : "text"
+                      ["due", "opened", "assigned", "advised"].includes(k)
+                        ? "date"
+                        : k === "hours"
+                          ? "number"
+                          : "text"
                     }
                     min={k === "hours" ? 0 : undefined}
                     step="any"
-                    list={k === "customer" || k === "owner" ? k : undefined}
+                    list={
+                      k === "kind"
+                        ? "types"
+                        : k === "customer" || k === "owner"
+                          ? k
+                          : undefined
+                    }
                     required={["title", "customer"].includes(k)}
                     pattern={
                       ["title", "customer"].includes(k) ? ".*\\S.*" : undefined
@@ -472,11 +567,47 @@ function App({ initial }: { initial: Data }) {
             ))}
             {(["customer", "owner"] as const).map((field) => (
               <datalist key={field} id={field}>
-                {Array.from(new Set(rows.map((r) => r[field]))).map((v) => (
+                {(field === "customer"
+                  ? customers
+                  : Array.from(new Set(rows.map((r) => r[field])))
+                ).map((v) => (
                   <option key={v} value={v} />
                 ))}
               </datalist>
             ))}
+            <datalist id="types">
+              {["Support", "Change Request", "Bug", "Enquiry"].map((k) => (
+                <option key={k}>{k}</option>
+              ))}
+            </datalist>
+            {/^(cr|change request)$/i.test(edit.kind || "") && (
+              <details open>
+                <summary>Estimated effort · {total(edit.estimate)} h</summary>
+                {steps.map((step, i) => (
+                  <label key={step}>
+                    {step}
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={edit.estimate?.[i] || ""}
+                      onChange={(ev) => {
+                        const estimate = steps.map((_, j) =>
+                          i === j ? ev.target.value : edit.estimate?.[j] || "",
+                        );
+                        e({ ...edit, estimate });
+                      }}
+                    />
+                  </label>
+                ))}
+              </details>
+            )}
+            <details>
+              <summary>Activity history</summary>
+              {edit.history?.map((h, i) => (
+                <p key={i}>{h}</p>
+              ))}
+            </details>
             <button type="button" onClick={() => e(null)}>
               Cancel
             </button>{" "}

@@ -377,3 +377,27 @@ label {
 aside span:before {
   content: attr(data-icon);
 }
+details {
+  grid-column: 1/-1;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #165fbc;
+  margin-bottom: 8px;
+}
+.profile {
+  margin: 24px 0;
+  max-width: 680px;
+}
+aside {
+  overflow: auto;
+}
+@media (max-height: 620px) {
+  footer {
+    position: static;
+    margin-top: 20px;
+  }
+}
