@@ -6,3 +6,9 @@ target/
 *.sqlite*
 .env*
 *.key
+
+CaseFlow-backup*.json
+*.sqlite-*
+CaseFlow-Issuer*.html
+CaseFlow-*.json
+*.pem

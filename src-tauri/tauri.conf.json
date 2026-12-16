@@ -1,18 +1,45 @@
 {
   "productName": "CaseFlow",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "com.hmahd.caseflow",
-  "build": { "beforeBuildCommand": "npm run build", "frontendDist": "../dist" },
   "app": {
     "windows": [
       {
-        "title": "CaseFlow Preview",
+        "title": "CaseFlow • Personal Edition",
         "width": 1200,
         "height": 750,
         "minWidth": 900,
         "minHeight": 620
       }
-    ]
+    ],
+    "withGlobalTauri": true
   },
-  "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.ico"] }
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "publisher": "AIAPP.lk",
+    "shortDescription": "Manage support cases and Friday reviews",
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installMode": "currentUser",
+        "compression": "lzma",
+        "startMenuFolder": "CaseFlow"
+      }
+    }
+  }
 }
