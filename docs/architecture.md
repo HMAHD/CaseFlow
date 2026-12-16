@@ -25,7 +25,7 @@ flowchart TD
 - **Startup** reads SQLite first. With no stored document, the app imports earlier preview data from the current WebView’s local storage when available. Otherwise it starts with sample cases.
 - **Saving** checks the loaded revision before replacing the document. If another window saved first, copy unsaved edits, reopen and reconcile them. This guards against stale saves. The app has no multi-user merge service.
 - **Browser preview** uses local storage for the current browser origin. Clearing it can erase the preview. Moving between browsers or machines does not copy data.
-- **Recovery** is manual. Close the desktop app before copying its local data directory to approved storage. Do not edit the SQLite document by hand. Automated recovery and backup verification are pending.
+- **Desktop recovery** keeps the previous ten saved revisions in a separate table inside the same SQLite database. A trigger captures the prior payload in the write transaction. A restore is another revision-checked save. A lost or damaged database can also lose its recovery points. Keep an independent export.
 
 ## Import and reporting boundaries
 

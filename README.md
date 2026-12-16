@@ -4,7 +4,7 @@
 
 CaseFlow is a desktop workspace for the person who tracks support requests across customers. Import an Excel workbook, follow up on cases throughout the week, then save the decisions and numbers from Friday’s meeting.
 
-[**Download v0.4.0**](https://github.com/HMAHD/CaseFlow/releases/tag/v0.4.0) · [Import guide](docs/guide.md#import-a-workbook) · [Friday review](docs/guide.md#run-the-friday-meeting) · [Roadmap](docs/roadmap.md)
+[**Download v0.5.0**](https://github.com/HMAHD/CaseFlow/releases/tag/v0.5.0) · [Import guide](docs/guide.md#import-a-workbook) · [Friday review](docs/guide.md#run-the-friday-meeting) · [Roadmap](docs/roadmap.md)
 
 ![CaseFlow overview with status counts, open cases by customer, the Friday summary and cases needing attention](docs/images/dashboard.png)
 
@@ -12,10 +12,10 @@ CaseFlow is a desktop workspace for the person who tracks support requests acros
 
 | Platform | Download | Install |
 | --- | --- | --- |
-| macOS · Intel and Apple Silicon | [Universal DMG](https://github.com/HMAHD/CaseFlow/releases/download/v0.4.0/CaseFlow-0.4.0-macOS-universal.dmg) | Open the disk image and drag CaseFlow to Applications. |
-| Windows · x64 | [Setup EXE](https://github.com/HMAHD/CaseFlow/releases/download/v0.4.0/CaseFlow_0.4.0_x64-setup.exe) | Run the installer and follow the setup prompts. |
+| macOS · Intel and Apple Silicon | [Universal DMG](https://github.com/HMAHD/CaseFlow/releases/download/v0.5.0/CaseFlow-0.5.0-macOS-universal.dmg) | Open the disk image and drag CaseFlow to Applications. |
+| Windows · x64 | [Setup EXE](https://github.com/HMAHD/CaseFlow/releases/download/v0.5.0/CaseFlow_0.5.0_x64-setup.exe) | Run the installer and follow the setup prompts. |
 
-The Mac preview is ad hoc signed without Apple notarization. The Windows installer is unsigned. [SHA-256 checksums](https://github.com/HMAHD/CaseFlow/releases/download/v0.4.0/SHA256SUMS.txt) are available for both downloads.
+The Mac preview is ad hoc signed without Apple notarization. The Windows installer is unsigned. [SHA-256 checksums](https://github.com/HMAHD/CaseFlow/releases/download/v0.5.0/SHA256SUMS.txt) are available for both downloads.
 
 > [!IMPORTANT]
 > **Use sample data for this preview.** Imported cases join the demo workspace on this device. CaseFlow reads Excel files locally. It does not update the workbook or sync with SharePoint.
@@ -27,9 +27,13 @@ The Mac preview is ad hoc signed without Apple notarization. The Windows install
 3. **Prepare the meeting.** Open **Friday review**, check outstanding work and write down decisions. Choose **Save snapshot**.
 4. **Check the record.** Change a live case, then open the saved review in **Archive**. The earlier status stays intact. Use **Print / Save PDF** to share the report.
 
+## Protect your work
+
+Use **Backup & restore** before importing. The desktop app retains ten previous saves. Export a separate JSON backup for device loss or transfer. [Backup and restore guide](docs/guide.md#back-up-and-restore)
+
 ## Bring in a workbook
 
-Choose **Import Excel** once. CaseFlow scans every worksheet and separates valid cases from rows that need a decision. You can fix a missing priority, review a duplicate ID or exclude a historical sheet without editing the original file.
+Choose **Import Excel** once. CaseFlow scans every worksheet and separates valid cases from rows that need a decision. You can [adjust column mapping](docs/guide.md#check-column-mapping), fix a missing priority, review a duplicate ID or exclude a historical sheet without editing the original file.
 
 ![Import review showing a duplicate case ID and an unknown status with individual Fix and Exclude actions](docs/images/review.png)
 
@@ -43,9 +47,9 @@ Choose **Import Excel** once. CaseFlow scans every worksheet and separates valid
 | [Architecture and data](docs/architecture.md) | Desktop storage, case identity, snapshots and the proposed SharePoint workflow |
 | [Build, test and release](docs/development.md) | Local setup, smoke tests, packaging and release checks |
 | [Product roadmap](docs/roadmap.md) | Planned features, open decisions and the single-user licensing proposal |
-| [Version history](https://github.com/HMAHD/CaseFlow/blob/v0.4.0/CHANGELOG.md) | Changes through v0.4.0 |
+| [Version history](https://github.com/HMAHD/CaseFlow/blob/v0.5.0/CHANGELOG.md) | Changes through v0.5.0 |
 
-These guides describe the [v0.4.0 preview source](https://github.com/HMAHD/CaseFlow/tree/v0.4.0). The default branch may contain an earlier application build.
+These guides describe the [v0.5.0 preview source](https://github.com/HMAHD/CaseFlow/tree/v0.5.0). The default branch may contain an earlier application build.
 
 ## Report a problem
 

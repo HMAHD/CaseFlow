@@ -33,7 +33,7 @@ Choose **Import … ready**. This appends the entire Ready list. You may import 
 - A case needs an ID, description, customer, recognized status and High, Medium or Low priority. Effort may be blank or a nonnegative decimal such as 1.5.
 - Matching customer and ID values are compared without case differences or surrounding spaces. Reimporting an existing case flags a duplicate. It does not update that case. Exclude a repeat unless it genuinely represents distinct work.
 - New, Not Started and Pending Quote map to Pending. Analysis, UAT and testing stages map to In progress. Awaiting Feedback and completed cases awaiting confirmation map to Waiting. Completed, Closed and Done map to Completed.
-- If a status such as Cancelled has no accurate equivalent, exclude the row and keep the original record. Do not mark cancelled work as completed.
+- On hold stays open. Cancelled is counted separately and excluded from open work and completions. Unknown statuses remain in Review.
 - Check imported dates and customer names. The importer does not transfer separate contract summaries, standalone estimation worksheets or every specialized project column.
 
 ## Work through the day
@@ -54,3 +54,23 @@ Under **Change requests**, create a request and expand **Estimated effort**. Ent
 4. Select **Save snapshot**. In **Archive**, open the saved entry and use **Print / Save PDF**. Choose a PDF destination in the system print dialog if available.
 
 A reopened case leaves the live completion count. Saved reviews still show what was recorded at the meeting. Save another snapshot for a correction.
+
+## Check column mapping
+
+After scanning, open **Check column mapping** and select a customer worksheet. For example, if a sheet labels the person handling the case “Consultant”, choose that column under **Owner**. Pick **Apply and recheck**. Review the affected count before confirming.
+
+- Overrides apply to pending rows on that sheet, including excluded rows. They replace earlier corrections in the selected fields. Empty source cells clear mapped values.
+- Leave unrelated fields on **Keep current value**. Use **Fix → Original Excel values** to compare a flagged case with its source.
+- Mapping is per import. It requires a recognized case sheet and does not update previously imported records or Excel.
+- Numeric Excel dates in the supported range use the workbook’s calendar. For an ambiguous date such as 04/05/2026, confirm the intended date and enter YYYY-MM-DD. A range is not a single date. Verify the correct date before import.
+- Completed work without a known finish date stays out of the weekly completion count. Editing its notes preserves the missing date. Enter a verified finished date in the case editor to include it in the correct week.
+
+## Back up and restore
+
+**Before a large import**, open **Backup & restore** and choose **Export backup**. Choose a fresh filename and save the JSON in a private, approved location separate from the application. The export includes all saved cases, activity history, customer profiles and archived reviews. It excludes original workbooks, unsaved notes, import queues and previous recovery points.
+
+**To recover an earlier save**, open **Backup & restore** in the desktop app. Preview a revision by its UTC time and revision number. Up to ten prior saves are kept on the same device. If the device or database is lost, use an exported file instead.
+
+**To restore a file**, select the JSON backup. CaseFlow checks the format, payload checksum and structure. Check the case, customer profile and report counts. Select **Cancel** to leave your workspace alone, or **Replace workspace** to restore everything together. Pending import corrections and draft meeting notes will be cleared. Check a familiar case and an archived report afterward.
+
+A backup contains unencrypted business information. A checksum helps detect accidental changes but cannot prove who created a file. Only load trusted backups. The browser preview supports files but has no automatic desktop recovery points.

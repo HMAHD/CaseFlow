@@ -4,15 +4,15 @@
 
 CaseFlow is designed for a coordinator who maintains customer support records and runs a weekly review. The long-term goal is one update per case, a reliable company workbook and a meeting report that stays accurate after the meeting.
 
-## Available in the 0.4 preview
+## Available in the 0.5 preview
 
-Desktop SQLite storage, case editing and history, customer profiles, estimated contract balances, change-request estimates, workbook-wide import, correction queues, Friday snapshots and printing.
+Desktop SQLite storage, case editing and history, customer profiles, estimated contract balances, change-request estimates, workbook-wide import with field overrides, local recovery and backup files, correction queues, Friday snapshots and printing.
 
 ## Proposed milestones
 
 | Area | Desired outcome | How to accept it |
 | --- | --- | --- |
-| Import fidelity | Preserve customer-specific fields and detailed status labels. | Reconcile totals and rows by customer against an approved workbook copy. Distinguish cancelled work, on-hold cases and completed work awaiting confirmation. |
+| Import fidelity | Preserve customer-specific fields and detailed status labels. | Reconcile totals and rows by customer against an approved workbook copy. Confirm detailed status mappings against team terminology. |
 | Recovery and sync | Save once and track Excel and SharePoint delivery. | Test locked files, offline operation, external edits and rollback before enabling writes. |
 | Daily workflow | Reduce repetitive data entry. | Test inline updates, saved filters, configurable ageing rules, keyboard shortcuts and reminders with a regular operator. |
 | Friday review | Record each decision, owner and follow-up date. | Carry unresolved actions into the next meeting. Compare new, closed and reopened cases with the previous week. |
