@@ -1,3 +1,14 @@
+import {
+  readIntent,
+  hasIntent,
+  journalWrite,
+  markerOf,
+  approveLink,
+  disconnectLink,
+  sameLink,
+  linkInfo,
+  localWrite,
+} from "./workbook-state";
 import { append, batches, type Batch } from "./append";
 import React, { useState } from "react";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
@@ -23,6 +34,7 @@ const labels = {
   comments: "Comments",
   opportunity: "Opportunity",
 };
+export const workbookFields = Object.keys(labels);
 const dates = ["opened", "due", "closed", "assigned", "advised"];
 type Link = {
   sheet: string;
@@ -480,20 +492,6 @@ function previousWrites(data: Data) {
       ].slice(0, 9)
     : [];
 }
-function markerOf(raw: string | null) {
-  if (!raw) return null;
-  try {
-    const m = JSON.parse(raw);
-    if (
-      typeof m?.target === "string" &&
-      typeof m.source === "string" &&
-      typeof m.hash === "string" &&
-      (m.backup === undefined || typeof m.backup === "string")
-    )
-      return m;
-  } catch {}
-  return null;
-}
 export function ExcelCopy({
   onBusy,
   refresh,
@@ -505,27 +503,15 @@ export function ExcelCopy({
   onBusy: (v: boolean) => void;
   persist: (d: Data) => Promise<boolean>;
 }) {
-  const [linked, link] = useState(() => {
-    try {
-      const raw = localStorage.getItem("autoWorkbook");
-      return raw && typeof JSON.parse(raw)?.target === "string" ? raw : null;
-    } catch {
-      return null;
-    }
-  });
+  const linked = linkInfo();
+  const intent = readIntent();
+  const marker = markerOf(intent);
   function disconnect() {
-    localStorage.removeItem("autoWorkbook");
-    localStorage.removeItem("linkIssue");
-    link(null);
+    disconnectLink();
     refresh();
   }
-  const [intent, changeIntent] = useState(() =>
-    localStorage.getItem("writeIntent"),
-  );
   function journal(value: string) {
-    if (value) localStorage.setItem("writeIntent", value);
-    else localStorage.removeItem("writeIntent");
-    changeIntent(value);
+    journalWrite(value);
     refresh();
   }
   const [target, choose] = useState(""),
@@ -583,7 +569,7 @@ export function ExcelCopy({
   }
   async function save(update = false) {
     if (!plan) return;
-    if (update && localStorage.getItem("writeIntent"))
+    if (update && hasIntent())
       throw Error("Verify the previous local write first.");
     const keys = new Set(groups.flatMap((g) => g.tickets.map(caseKey)));
     for (const x of queue) {
@@ -638,7 +624,7 @@ export function ExcelCopy({
           );
           journal(JSON.stringify({ ...marker, backup }));
           const queue = { ...data.queue };
-          for (const k of keys) queue[k] = "Local write · cloud unverified";
+          for (const k of keys) queue[k] = localWrite;
           set(null);
           include([]);
           const ok = await persist({
@@ -695,7 +681,7 @@ export function ExcelCopy({
   }
   return (
     <section className="importer">
-      {intent && !markerOf(intent) && (
+      {intent !== null && !marker && (
         <div role="alert">
           <h2>Unreadable workbook recovery record</h2>
           <p>
@@ -719,28 +705,28 @@ export function ExcelCopy({
           </button>
         </div>
       )}
-      {markerOf(intent) && (
+      {marker && (
         <div role="alert">
           <h2>Verify your previous Excel update</h2>
           <p>
             Check the original local workbook before retrying. A write may have
             finished without updating the workspace.
           </p>
-          <p className="value">{JSON.parse(intent).target}</p>
-          {JSON.parse(intent).backup && (
-            <p>Backup · {JSON.parse(intent).backup}</p>
-          )}
+          <p className="value">{marker.target}</p>
+          {marker.backup && <p>Backup · {marker.backup}</p>}
           <button
             disabled={!!progress}
             onClick={() =>
               run(async () => {
-                const pending = JSON.parse(intent);
+                const pending = marker;
                 const raw = await desktop("pick_workbook");
-                if (!raw) return;
+                if (!raw?.byteLength) return;
                 const [path] = await desktop("workbook_info");
                 if (path !== pending.target)
                   throw Error("Choose the same workbook.");
                 const current = await digest(new Uint8Array(raw));
+                if (readIntent() !== intent)
+                  throw Error("Recovery record changed. Check again.");
                 const explanation =
                   current === pending.source
                     ? "Source unchanged."
@@ -808,7 +794,7 @@ export function ExcelCopy({
       )}
       {linked && (
         <p>
-          Automatic updates enabled for {JSON.parse(linked).target}{" "}
+          Automatic updates enabled for {linked.target}{" "}
           <button onClick={disconnect}>Disconnect</button>
         </p>
       )}
@@ -871,7 +857,7 @@ export function ExcelCopy({
                 off.
               </p>
               <button
-                disabled={!!progress || !!intent || !plan.matched}
+                disabled={!!progress || intent !== null || !plan.matched}
                 onClick={() =>
                   run(async () => {
                     if (
@@ -882,13 +868,13 @@ export function ExcelCopy({
                       )
                     )
                       return;
-                    const value = JSON.stringify({
+                    const value = {
                       target,
                       hash: await digest(plan.bytes),
-                    });
-                    localStorage.setItem("autoWorkbook", value);
-                    localStorage.removeItem("linkIssue");
-                    link(value);
+                    };
+                    if (hasIntent())
+                      throw Error("Verify the previous local write first.");
+                    approveLink(value);
                     refresh();
                   })
                 }
@@ -1075,9 +1061,10 @@ export async function autoUpdate(
   item: Ticket,
   commit: (d: Data) => Promise<void>,
 ) {
-  const { target, hash } = JSON.parse(localStorage.getItem("autoWorkbook")!);
-  if (!old.excelLink || localStorage.getItem("writeIntent"))
-    throw Error("Compare this case manually.");
+  const file = linkInfo();
+  if (!file) throw Error("No valid link.");
+  const { target, hash } = file;
+  if (!old.excelLink || hasIntent()) throw Error("Compare this case manually.");
   const raw = await desktop("read_linked_workbook", { target });
   const source = new Uint8Array(raw);
   if ((await digest(source)) !== hash)
@@ -1110,23 +1097,18 @@ export async function autoUpdate(
   packet.set(source, 4);
   packet.set(bytes, source.length + 4);
   const marker = { target, source: hash, hash: await digest(bytes) };
-  const active = JSON.parse(localStorage.getItem("autoWorkbook") || "null");
-  if (
-    active?.target !== target ||
-    active.hash !== hash ||
-    localStorage.writeIntent
-  )
+  if (!sameLink(file) || hasIntent())
     throw Error("Workbook link changed. Compare again.");
-  localStorage.setItem("writeIntent", JSON.stringify(marker));
+  journalWrite(JSON.stringify(marker));
   const backup = await desktop(
     "update_local_workbook",
     packetFor(target, packet),
   );
-  localStorage.setItem("writeIntent", JSON.stringify({ ...marker, backup }));
+  journalWrite(JSON.stringify({ ...marker, backup }));
   await commit({
     ...data,
     rows: data.rows.map((t) => (t === item ? updated : t)),
-    queue: { ...data.queue, [caseKey(item)]: "Local write · cloud unverified" },
+    queue: { ...data.queue, [caseKey(item)]: localWrite },
     previousWrites: previousWrites(data),
     receipt: {
       backup,
@@ -1135,10 +1117,6 @@ export async function autoUpdate(
       time: new Date().toLocaleString(),
     },
   });
-  if (localStorage.getItem("autoWorkbook") === JSON.stringify(active))
-    localStorage.setItem(
-      "autoWorkbook",
-      JSON.stringify({ target, hash: marker.hash }),
-    );
-  localStorage.removeItem("writeIntent");
+  if (sameLink(file)) approveLink({ target, hash: marker.hash });
+  journalWrite("");
 }

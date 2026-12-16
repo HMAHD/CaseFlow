@@ -15,3 +15,10 @@ Only the public verification key is distributed. A signed device licence covers 
 Workbook comparison uses the linked source identity and original cell values. Copy generation checks protected cells, reparses written fields and verifies archive entries. The Windows path checks locks and original bytes, verifies a recovery copy, stages output and checks the replacement. SQLite and file writes are separate operations. An interrupted write requires reconciliation through the warning in Excel copy. The final filesystem check cannot exclude every concurrent change. Use a single editor.
 
 Weekly reports store a cutoff, case snapshot, notes, actions and comparison metrics. Existing archives remain unchanged. Reopening metrics depend on recorded transitions. Local backups and reports can grow over time.
+
+
+## Interaction and workbook state
+
+- `navigation.ts` owns the workspace and settings page names. `shortcuts.tsx` defines the keyboard command list, descriptions and dialog guards. Mouse and keyboard use the same case editor and submit validation.
+- `workbook-state.ts` validates saved links and interrupted-write records, checks whether the approved workbook is still current and derives indicators from the queue. A copy or browser download cannot mark a local replacement as complete.
+- `excel-copy.tsx` handles comparison, XLSX generation and verified writes. `connections.tsx` tests the approved file and shows history. A failed operation must only pause its original link. Local success never confirms OneDrive delivery.

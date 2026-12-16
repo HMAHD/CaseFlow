@@ -2,6 +2,8 @@
 
 ## 1.0.0 — Personal Edition
 
+- Open **Shortcuts** for keyboard commands. Use Ctrl + K to find a case and Ctrl + S to save the open case (Command on Mac). Per-case Excel indicators show pending edits, separate copies and local writes. Verify cloud delivery in SharePoint.
+
 - Split Settings into Excel & SharePoint, OneDrive setup, Local update history and About & licence. Check the linked file without writing and find the last ten local replacements.
 - Protect navigation during workbook operations and handle damaged write records. Run desktop checks on code PRs and explicit release builds.
 - Add optional automatic replacement on Windows for eligible edits to linked cases. A changed workbook or a protected, incomplete or conflicting edit pauses the connection for review. New cases require explicit approval. Local writes do not confirm cloud delivery.

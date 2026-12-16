@@ -14,6 +14,9 @@ CaseFlow saves the workspace on this computer. For eligible changes it can also 
 
 ### Daily checks and recovery
 
+Read the label beneath a case ID in All cases. **Linked to Excel** describes a source link. **Excel update pending** means there is a local change for review. A separate copy or a download request leaves the original pending. Reverting mapped fields to the imported baseline clears that edit. **Excel updated locally · cloud unverified** records a local write only. Check the online workbook before the meeting.
+
+
 - **Workbook linked** means automatic updates were enabled. **Disconnected** means there is no active link. Pending counts refer to local cases requiring review. They are independent of the OneDrive upload queue.
 - **Open workbook** opens the associated application. Close it before editing in CaseFlow. **Open containing folder** locates the file. **Local update history** shows up to ten recorded replacements and their backup paths, including previous workbooks. Protect exported workspace files containing these paths.
 - **Check workbook** means automatic updates need attention. A failed test pauses the link. Keep local edits, close Excel and compare the current file. If the path changed, use **Connect workbook** again. For **Verification needed**, choose **Verify previous write** and check the original file in Excel copy before reconnecting.

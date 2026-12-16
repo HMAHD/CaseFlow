@@ -38,6 +38,18 @@ Choose a card or a customer bar to drill into cases. Show all expands the first 
 6. Exclude only records you intend to leave out. Restore in Excluded returns them to validation. **Import ready** commits all ready rows across filters. Unfinished rows remain on this device. Clear import review removes those pending corrections. A workspace backup excludes pending imports.
 7. Check the customer counts and statuses. Reimporting an existing customer and ID can produce a duplicate. Use Excel copy to compare changes to previously imported rows.
 
+## Keyboard shortcuts
+
+Open **Shortcuts** in the sidebar. Use Command instead of Ctrl on Mac.
+
+| Keys | Action |
+|---|---|
+| Ctrl + K | Reset filters and focus search in All cases |
+| Ctrl + Enter | Create a new case from Overview, All cases or Change requests when outside an input |
+| Ctrl + S | Save the open case using normal form validation |
+| Ctrl + / | Open or close the shortcuts list |
+| Esc | Close the dialog and confirm any discarded case edits |
+
 ## Daily case work
 
 - **All cases** searches IDs, titles, customers, owners, notes and other fields. Combine customer, status and priority. Sort by column headings and navigate 50 records at a time. Save view stores one local filter and sort combination. Load saved view restores it. Reset filters starts over.

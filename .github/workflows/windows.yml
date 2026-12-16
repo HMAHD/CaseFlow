@@ -28,6 +28,7 @@ jobs:
       - run: npm run build
       - run: python -m pip install playwright openpyxl
       - run: python -m playwright install --with-deps chromium
+      - run: node checks/workbook-state.mjs
       - name: Check synthetic workspaces and workbook round trips
         run: |
           export GUIDE_SCREENS=1
@@ -142,5 +143,6 @@ jobs:
           tag="v$(node -p 'require("./package.json").version')"
           test "$GITHUB_REF_NAME" = "release/$tag"
           cd installers
-          sha256sum *.dmg *.exe > SHA256SUMS.txt
-          gh release create "$tag" --target "$GITHUB_SHA" --title "CaseFlow $tag" --notes-file ../docs/release-notes.md *.exe *.dmg SHA256SUMS.txt
+          cp ../docs/CaseFlow-*-User-Guide.pdf .
+          sha256sum *.dmg *.exe *.pdf > SHA256SUMS.txt
+          gh release create "$tag" --target "$GITHUB_SHA" --title "CaseFlow $tag" --notes-file ../docs/release-notes.md *.exe *.dmg *.pdf SHA256SUMS.txt

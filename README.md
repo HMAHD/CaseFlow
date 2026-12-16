@@ -1,5 +1,7 @@
 # CaseFlow · Personal Edition
 
+Open **Shortcuts** for keyboard commands. Use Ctrl + K to find a case and Ctrl + S to save the open case (Command on Mac). Per-case Excel indicators show pending edits, separate copies and local writes. Verify cloud delivery in SharePoint.
+
 Track support cases and change requests throughout the week, then turn Friday’s decisions into an archived report.
 
 **Version 1.0.0** · Windows x64 and universal macOS · React, TypeScript, Rust, Tauri and SQLite

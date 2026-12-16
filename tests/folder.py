@@ -26,6 +26,7 @@ with sync_playwright() as pw:
         if(cmd==='load_workspace')return [0,null]
         if(cmd==='save_workspace'){window.saved=JSON.parse(args.payload);return}
         if(cmd==='open_linked_location'){window.opened=args;return}
+        if(cmd==='pick_workbook' && window.cancelPick)return new ArrayBuffer(0)
         if(cmd==='workbook_info')return ['/Team/Orbit.xlsx',true]
         if(cmd==='pick_workbook'||cmd==='read_linked_workbook')return raw.buffer
         if(cmd==='update_local_workbook'){
@@ -68,6 +69,11 @@ with sync_playwright() as pw:
     click('Update selected file in place · Windows')
     click('Update local workbook · 1')
     page.get_by_text('File changed',exact=False).wait_for()
+    page.evaluate('window.cancelPick=true')
+    click('Verify previous write')
+    page.locator("aside button:disabled").first.wait_for(state="hidden")
+    assert page.evaluate("localStorage.getItem('writeIntent')") is not None
+    page.evaluate('window.cancelPick=false')
     click('Verify previous write')
     page.get_by_text('Source unchanged.',exact=False).wait_for()
     click('Compare workbook')
@@ -147,4 +153,10 @@ with sync_playwright() as pw:
     page.get_by_text("Unreadable workbook recovery record").wait_for()
     click("Clear damaged record")
     assert page.evaluate("localStorage.getItem('writeIntent')") is None
+    for broken in ['', '{"target":"","source":"","hash":""}']:
+        click("Settings")
+        page.evaluate("raw=>localStorage.setItem('writeIntent',raw)",broken)
+        click("Excel copy")
+        page.get_by_text("Unreadable workbook recovery record").wait_for()
+        click("Clear damaged record")
     browser.close()
