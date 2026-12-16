@@ -35,9 +35,15 @@ Customer and case ID form the matching key. A case with the same display ID unde
 
 The app stores each Friday snapshot with the selected period, saved time, notes and case rows. Live case edits create replacement records, so past snapshots retain their values. Each snapshot increases the size of the saved workspace. Large-scale use will need storage and performance testing.
 
+## Reviewed XLSX copies
+
+Each newly imported case stores a serialized source link inside its record. This includes the sheet, mapped headers, original values and normalized fields. These values are also part of backups. The comparison locates unique source records, compares fields and checks candidate cells against worksheet protection, merge ranges and formulas. Older records use customer and ID matching with explicit review.
+
+For selected existing cells, the exporter patches worksheet XML and keeps the other package parts. It reopens the generated ZIP, compares the decompressed parts against the intended contents and rereads case values. The desktop save command creates a new file exclusively and reads the bytes back. This checks the file structure and selected values. Excel remains responsible for formula recalculation and workbook-specific business rules.
+
 ## Proposed Excel and SharePoint work
 
-The intended first setup is a single operator using Excel Desktop on Windows and an approved SharePoint workbook. Confirm that the workbook is available through a locally synced folder before selecting an integration method. The Mac preview supports local import. Windows-specific automation would need a separate Mac strategy.
+The intended first setup is a single operator using Excel Desktop on Windows and an approved SharePoint workbook. Confirm that the workbook is available through a locally synced folder before selecting an integration method. The Mac preview supports local import and separate workbook copies. Windows-specific automation would need a separate Mac strategy.
 
 1. Map case fields by customer sheet and validate identifiers, layout, dates and formulas on an approved copy.
 2. Queue changes locally with a record of the workbook version last read. Detect locks and outside edits before writing.

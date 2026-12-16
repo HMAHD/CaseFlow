@@ -1,13 +1,13 @@
 # Build, test and release
 
-[Home](../README.md) · [Architecture](architecture.md) · [Workflow](https://github.com/HMAHD/CaseFlow/blob/v0.5.0/.github/workflows/windows.yml)
+[Home](../README.md) · [Architecture](architecture.md) · [Workflow](https://github.com/HMAHD/CaseFlow/blob/v0.6.0/.github/workflows/windows.yml)
 
 ## Reproduce the preview
 
 Use Git and Node.js 22. Check out the release tag to reproduce the documented app.
 
 ```sh
-git clone --branch v0.5.0 https://github.com/HMAHD/CaseFlow.git
+git clone --branch v0.6.0 https://github.com/HMAHD/CaseFlow.git
 cd CaseFlow
 npm ci
 npm run build
@@ -40,10 +40,11 @@ python -m playwright install chromium
 python tests/preview.py
 python tests/workspace.py
 python tests/recovery.py
+python tests/excel_copy.py
 cargo test --release --manifest-path src-tauri/Cargo.toml
 ```
 
-Set `CHROMIUM_PATH` if using an existing Chromium executable. The first browser test checks editing, reload, PDF generation and archived reports. The second creates a synthetic workbook and checks profile editing, estimates, duplicate handling, corrections and partial import. Delete `dist/test.xlsx` after testing and use a clean build directory for packaging. The third test covers worksheet mapping, dates, status groups, export, damaged-file rejection and restore. Rust tests check stale-write protection, retention and restoration. Run the browser tests locally because the release workflow currently runs only the Rust test on Windows.
+Set `CHROMIUM_PATH` if using an existing Chromium executable. The first browser test checks editing, reload, PDF generation and archived reports. The second creates a synthetic workbook and checks profile editing, estimates, duplicate handling, corrections and partial import. Delete `dist/test.xlsx` after testing and use a clean build directory for packaging. The third test covers worksheet mapping, dates, status groups, export, damaged-file rejection and restore. The fourth suite checks a synthetic workbook round trip, external edits, formula preservation and older unverified records. Rust tests check stale-write protection, recovery and exclusive file creation. Run the browser tests locally because the release workflow currently runs only the Rust test on Windows.
 
 ## Release process
 
@@ -52,4 +53,4 @@ Set `CHROMIUM_PATH` if using an existing Chromium executable. The first browser 
 3. A push to a branch named `release/vX.Y.Z` starts publication. The branch name must match the package version. Use a fresh tag. Ordinary branch pushes build artifacts without publishing a release.
 4. Once Windows and macOS succeed, the publish job creates a GitHub prerelease with an EXE, a DMG and SHA256SUMS.txt. Inspect the release assets, compare checksums and test the installed apps.
 
-On macOS use `shasum -a 256 CaseFlow-0.5.0-macOS-universal.dmg`. On Windows use `Get-FileHash .\CaseFlow_0.5.0_x64-setup.exe -Algorithm SHA256`. Compare the full digest with the matching filename in SHA256SUMS.txt.
+On macOS use `shasum -a 256 CaseFlow-0.6.0-macOS-universal.dmg`. On Windows use `Get-FileHash .\CaseFlow_0.6.0_x64-setup.exe -Algorithm SHA256`. Compare the full digest with the matching filename in SHA256SUMS.txt.

@@ -74,3 +74,24 @@ After scanning, open **Check column mapping** and select a customer worksheet. F
 **To restore a file**, select the JSON backup. CaseFlow checks the format, payload checksum and structure. Check the case, customer profile and report counts. Select **Cancel** to leave your workspace alone, or **Replace workspace** to restore everything together. Pending import corrections and draft meeting notes will be cleared. Check a familiar case and an archived report afterward.
 
 A backup contains unencrypted business information. A checksum helps detect accidental changes but cannot prove who created a file. Only load trusted backups. The browser preview supports files but has no automatic desktop recovery points.
+
+## Save an Excel copy
+
+1. Back up your workspace. For the most reliable comparison, use cases imported with v0.6 or later. A new import records the values that were in Excel at import time.
+2. Save your case edits in CaseFlow. Save any changes in Excel and make sure you have the latest local workbook copy. Select **Excel copy → Compare workbook** and choose that XLSX file.
+3. Expand the unmatched list. Confirm the workbook, customer names and IDs. Newly created cases without a matching Excel row and fields with missing columns cannot be inserted in this preview.
+4. Review differences. Each line shows the worksheet, cell address, case ID, field and both values. A checked line will use the CaseFlow value, even if it is blank.
+5. Check the count on **Save copy**. A filter only changes visible rows. Use **Clear selection** to start over or **Select app edits only** to reset the selection.
+6. Choose a new filename in a separate test folder. Open the saved copy in Excel, allow recalculation and check totals, dates and status dropdowns before sharing it.
+
+| Decision | Meaning | What to do |
+| --- | --- | --- |
+| App edit | The field changed in CaseFlow since import. | Selected initially. Clear it to keep Excel’s value. |
+| Conflict | Both sides changed the same field. | Keep Excel by default. Select the row only if the app value should win. |
+| Unverified | No saved import baseline, such as a case from an older preview. | Verify the exact row before selecting. Do not assume a blank field in CaseFlow should erase an Excel value. |
+| Excel only | An external edit was detected without a local change. | The copy keeps the external value. CaseFlow does not import it automatically. |
+| Protected | A target is a formula, merged range, protected sheet, special cell, missing physical cell or ambiguous mapping. | Review in Excel. The preview leaves that target alone. |
+
+**Example.** If Excel and CaseFlow both change the owner, but only CaseFlow changes effort from one hour to two, the initial selection keeps Excel’s owner and applies two hours. Select the owner conflict to apply both CaseFlow values.
+
+The comparison uses the original import as its reference. Saving a copy does not reset it, replace your source, insert rows, recalculate formulas or confirm any SharePoint upload. If you edited a field again after exporting a previous copy, review conflicts carefully. An Excel date field may be stored as ISO text when there is no numeric date to preserve. Signed and macro-enabled files are outside this preview.
