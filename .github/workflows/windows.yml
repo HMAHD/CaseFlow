@@ -77,4 +77,4 @@ jobs:
           test "$GITHUB_REF_NAME" = "release/$tag"
           cd installers
           sha256sum *.dmg *.exe > SHA256SUMS.txt
-          gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "CaseFlow $tag Preview" --notes "Windows x64 setup and universal macOS DMG for Intel and Apple Silicon. Compare existing cases with Excel, review conflicts and save a verified new XLSX copy. No row insertion. Reopen in Excel for recalculation. Backup files are unencrypted. Use synthetic cases only. No SharePoint sync. Windows is unsigned. macOS is ad hoc signed and has no Apple notarization." *.exe *.dmg SHA256SUMS.txt
+          gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "CaseFlow $tag Preview" --notes "Windows x64 setup and universal macOS DMG for Intel and Apple Silicon. Review edits and opt in to appending new cases on supported sheets. Desktop saves an unencrypted source backup beside the new workbook. Reopen in Excel for recalculation. Backup files are unencrypted. Use synthetic cases only. No SharePoint sync. Windows is unsigned. macOS is ad hoc signed and has no Apple notarization." *.exe *.dmg SHA256SUMS.txt

@@ -79,6 +79,7 @@ export type Ticket = (typeof sample)[number] & {
   opportunity?: string;
   estimate?: string[];
   history?: string[];
+  createdHere?: string;
   excelLink?: string;
 };
 type Report = {
@@ -88,7 +89,12 @@ type Report = {
   notes: string;
   time: string;
 };
-export type Data = { profiles?: Profile[]; rows: Ticket[]; reports: Report[] };
+export type Data = {
+  queue?: Record<string, string>;
+  profiles?: Profile[];
+  rows: Ticket[];
+  reports: Report[];
+};
 
 const invoke = (window as any).__TAURI__?.core.invoke;
 let revision = 0;
@@ -114,6 +120,7 @@ async function load() {
 }
 function App({ initial }: { initial: Data }) {
   const [epoch, remount] = useState(0);
+  const latest = React.useRef(initial);
   const original = React.useRef<Ticket | null>(null);
   const [data, set] = useState(initial);
   const [client, choose] = useState("");
@@ -130,6 +137,7 @@ function App({ initial }: { initial: Data }) {
     lock(true);
     try {
       await persist(value);
+      latest.current = value;
       set(value);
       return true;
     } catch (err) {
@@ -165,6 +173,9 @@ function App({ initial }: { initial: Data }) {
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
+  const pending = rows.filter(
+    (x) => data.queue?.[caseKey(x)] === "Pending",
+  ).length;
   const weekly = page === 2 || !!archive;
   const done = rows.filter(
     (x) =>
@@ -222,6 +233,7 @@ function App({ initial }: { initial: Data }) {
               data-icon={["◫", "☷", "▣", "▤", "◎", "⇄", "⇩", "↺", "⇧"][i]}
             />
             {name}
+            {i === 8 && pending > 0 ? <sup data-count={pending} /> : null}
           </button>
         ))}
         <footer>
@@ -253,6 +265,7 @@ function App({ initial }: { initial: Data }) {
               onClick={() => (
                 (original.current = null),
                 e({
+                  createdHere: "yes",
                   id: "CF-" + next,
                   title: "",
                   customer: client,
@@ -276,7 +289,12 @@ function App({ initial }: { initial: Data }) {
           <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
         {page === 8 ? (
-          <ExcelCopy data={data} />
+          <ExcelCopy
+            data={data}
+            persist={(value) =>
+              latest.current === data ? save(value) : Promise.resolve(false)
+            }
+          />
         ) : page === 7 ? (
           <Recovery
             data={data}
@@ -386,6 +404,16 @@ function App({ initial }: { initial: Data }) {
                   {done.length} completed this week · {open.length} carried
                   forward
                 </h2>
+                <p>
+                  {open.filter((t) => t.priority === "High").length} high
+                  priority · {open.filter((t) => !t.owner).length} unassigned ·{" "}
+                  {
+                    open.filter(
+                      (t) => t.due && t.due < (archive ? archive.date : day()),
+                    ).length
+                  }{" "}
+                  past due {archive ? "at week end" : "today"}
+                </p>
                 {archive ? (
                   <p style={{ whiteSpace: "pre-wrap" }}>{archive.notes}</p>
                 ) : (
@@ -582,6 +610,11 @@ function App({ initial }: { initial: Data }) {
               if (
                 !(await save({
                   ...data,
+                  queue: {
+                    ...data.queue,
+                    ...(old ? { [caseKey(old)]: "" } : {}),
+                    [caseKey(item)]: "Pending",
+                  },
                   rows: old
                     ? rows.map((x) => (x === old ? item : x))
                     : [item, ...rows],

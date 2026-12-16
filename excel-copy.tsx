@@ -1,3 +1,4 @@
+import { append, batches, type Batch } from "./append";
 import React, { useState } from "react";
 import { unzipSync, zipSync, strFromU8, strToU8 } from "fflate";
 import { scanBook, type Entry, caseKey } from "./modules";
@@ -43,6 +44,7 @@ type Change = {
   blocked?: string;
 };
 type Plan = {
+  additions: Batch[];
   file: File;
   bytes: Uint8Array;
   changes: Change[];
@@ -289,14 +291,33 @@ async function compare(
     throw Error("Signed or macro-enabled workbooks are unsupported.");
   for (const [path, list] of sheets(changes))
     inspect(xmlPart(archive[path]), list);
-  return { bytes, file, changes, warnings, matched, external };
+  const additions = batches(all, data.rows);
+  for (const batch of additions)
+    for (const t of batch.tickets) {
+      const n = warnings.indexOf(
+        t.customer + " · " + t.id + " — no unique source row",
+      );
+      if (n >= 0) warnings.splice(n, 1);
+    }
+  for (const batch of additions)
+    if (!batch.blocked)
+      try {
+        append(xmlPart(archive[batch.path]), batch);
+      } catch (err) {
+        batch.blocked = String(err);
+      }
+  return { additions, bytes, file, changes, warnings, matched, external };
 }
 async function generate(
   plan: Plan,
   selected: Change[],
+  additions: Batch[],
   progress: (s: string) => void,
 ) {
-  if (!selected.length || selected.some((c) => c.blocked))
+  if (
+    (!selected.length && !additions.length) ||
+    selected.some((c) => c.blocked)
+  )
     throw Error("Choose eligible changes first.");
   if (!equal(plan.bytes, new Uint8Array(await plan.file.arrayBuffer())))
     throw Error("File changed. Compare again.");
@@ -313,6 +334,31 @@ async function generate(
     });
     if (map.size) throw Error("A target cell was not found.");
     archive[path] = strToU8(xml);
+  }
+  for (const batch of additions)
+    archive[batch.path] = strToU8(append(xmlPart(archive[batch.path]), batch));
+  if (additions.length) {
+    const book = "xl/workbook.xml";
+    const xml = strFromU8(archive[book]).replace(
+      /<definedName\b[^>]*name="_xlnm\._FilterDatabase"[^>]*>[^<]+<\/definedName>/g,
+      (raw) => {
+        const name = raw
+          .split(">")[1]
+          .split("!")[0]
+          .replace(/^'|'$/g, "")
+          .replaceAll("''", "'")
+          .replaceAll("&amp;", "&");
+        const b = additions.find((t) => t.sheet === name);
+        return b
+          ? raw.replace(
+              /(\$[A-Z]+\$)(\d+)<\//,
+              (_, prefix, n) =>
+                prefix + Math.max(+n, b.template + b.tickets.length) + "</",
+            )
+          : raw;
+      },
+    );
+    archive[book] = strToU8(xml);
   }
   const out = zipSync(archive, { level: 3 });
   const reopened = unzipSync(out);
@@ -345,10 +391,34 @@ async function generate(
     )
       throw Error("Verification failed at " + c.sheet + " " + c.addr);
   }
+  for (const batch of additions)
+    for (const [i, t] of batch.tickets.entries()) {
+      const saved = lookup.get(batch.path + "#" + (batch.template + i + 1));
+      if (!saved || caseKey(saved.row) !== caseKey(t))
+        throw Error("New case verification failed: " + t.id);
+      for (const [key, col] of Object.entries(batch.columns))
+        if (t[key] && saved.source[col] !== String(t[key]).trim())
+          throw Error("Check appended " + key + " for " + t.id);
+    }
   return out;
 }
 
-export function ExcelCopy({ data }: { data: Data }) {
+const desktop = (window as any).__TAURI__?.core.invoke;
+export function ExcelCopy({
+  data,
+  persist,
+}: {
+  data: Data;
+  persist: (d: Data) => Promise<boolean>;
+}) {
+  const [adds, include] = useState<string[]>([]);
+  const queue = data.rows.filter((x) => data.queue?.[caseKey(x)]);
+  const log = async (keys: Set<string>, state: string) => {
+    const next = { ...data.queue };
+    for (const k of keys) next[k] = state;
+    if (keys.size) return persist({ ...data, queue: next });
+    return true;
+  };
   const [plan, set] = useState<Plan | null>(null),
     [progress, stage] = useState(""),
     [message, msg] = useState(""),
@@ -357,6 +427,10 @@ export function ExcelCopy({ data }: { data: Data }) {
     [limit, more] = useState(50);
   const changes = plan?.changes || [];
   const selected = changes.filter((c) => picked.has(c.key) && !c.blocked);
+  const groups =
+    plan?.additions.filter((b) => adds.includes(b.sheet) && !b.blocked) || [];
+  const count =
+    selected.length + groups.reduce((n, g) => n + g.tickets.length, 0);
   const visible = changes.filter(
     (c) => !filter || (c.blocked ? "Protected" : c.kind) === filter,
   );
@@ -371,78 +445,156 @@ export function ExcelCopy({ data }: { data: Data }) {
       stage("");
     }
   }
+  async function loadFile(file: File) {
+    set(null);
+    include([]);
+    show("");
+    more(50);
+    const result = await compare(file, data, stage);
+    set(result);
+    pick(
+      new Set(
+        result.changes
+          .filter((c) => c.kind === "App edit" && !c.blocked)
+          .map((c) => c.key),
+      ),
+    );
+  }
   async function save() {
     if (!plan) return;
-    stage("Building a separate copy…");
-    const bytes = await generate(plan, selected, stage);
-    if (!equal(plan.bytes, new Uint8Array(await plan.file.arrayBuffer())))
-      throw Error("File changed during export. Compare again.");
-    stage("Saving verified workbook…");
-    const invoke = (window as any).__TAURI__?.core.invoke;
-    if (invoke) {
-      if (!(await invoke("export_workbook", bytes.buffer))) {
-        msg("Save cancelled.");
-        return;
-      }
-    } else {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(
-        new Blob([bytes], {
-          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        }),
+    const keys = new Set(groups.flatMap((g) => g.tickets.map(caseKey)));
+    for (const x of queue) {
+      const edits = changes.filter(
+        (c) =>
+          c.id === x.id &&
+          c.sheet ===
+            (x.excelLink ? JSON.parse(x.excelLink).sheet : x.customer) &&
+          c.kind !== "Excel only",
       );
-      a.download = "CaseFlow-reviewed.xlsx";
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      if (edits.length && edits.every((c) => selected.includes(c)))
+        keys.add(caseKey(x));
     }
-    msg(
-      "Verified " +
-        selected.length +
-        " edits. " +
-        (invoke ? "Copy saved." : "Download requested.") +
-        " Open in Excel to recalculate formulas.",
-    );
+    try {
+      stage("Building a separate copy…");
+      const bytes = await generate(plan, selected, groups, stage);
+      if (!equal(plan.bytes, new Uint8Array(await plan.file.arrayBuffer())))
+        throw Error("File changed during export. Compare again.");
+      stage("Saving verified workbook…");
+      const invoke = (window as any).__TAURI__?.core.invoke;
+      if (invoke) {
+        const packet = new Uint8Array(4 + plan.bytes.length + bytes.length);
+        new DataView(packet.buffer).setUint32(0, plan.bytes.length, true);
+        packet.set(plan.bytes, 4);
+        packet.set(bytes, 4 + plan.bytes.length);
+        if (!(await invoke("export_workbook", packet.buffer))) {
+          msg("Save cancelled.");
+          return;
+        }
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([bytes], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          }),
+        );
+        a.download = "CaseFlow-reviewed.xlsx";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      }
+      const logged = await log(
+        keys,
+        invoke ? "Saved copy" : "Download requested",
+      );
+      msg(
+        (logged ? "" : "Queue update failed. ") +
+          "Verified " +
+          count +
+          " edits. " +
+          (invoke ? "Copy and source backup saved." : "Download requested.") +
+          " Open in Excel to recalculate formulas.",
+      );
+    } catch (err) {
+      await log(keys, "Failed");
+      throw err;
+    }
   }
   return (
     <section className="importer">
+      <details>
+        <summary>Export queue · {queue.length} cases</summary>
+        <p>Saved copy means local export only. SharePoint is disconnected.</p>
+        {queue.map((t) => (
+          <p key={caseKey(t)}>
+            {t.id} · {t.customer} · {data.queue![caseKey(t)]}
+          </p>
+        ))}
+      </details>
       <div className="picker">
         <div>
           <h2>{plan?.file.name || "Compare with Excel"}</h2>
           <span>
-            Select the latest .xlsx file. CaseFlow creates a separate copy.
+            Select the latest .xlsx. Desktop saves a second, unencrypted
+            .source.xlsx backup beside your export.
           </span>
         </div>
-        <label className="primary pick">
-          Compare workbook
-          <input
-            type="file"
-            accept=".xlsx"
+        {desktop ? (
+          <button
+            className="primary"
             disabled={!!progress}
-            onChange={(ev) => {
-              const file = ev.target.files?.[0];
-              ev.target.value = "";
-              if (file)
-                run(async () => {
-                  set(null);
-                  show("");
-                  more(50);
-                  const result = await compare(file, data, stage);
-                  set(result);
-                  pick(
-                    new Set(
-                      result.changes
-                        .filter((c) => c.kind === "App edit" && !c.blocked)
-                        .map((c) => c.key),
-                    ),
-                  );
-                });
-            }}
-          />
-        </label>
+            onClick={() =>
+              run(async () => {
+                const raw = await desktop("pick_workbook");
+                if (raw.byteLength)
+                  await loadFile(new File([raw], "Selected workbook"));
+              })
+            }
+          >
+            Compare workbook
+          </button>
+        ) : (
+          <label className="primary pick">
+            Compare workbook
+            <input
+              type="file"
+              accept=".xlsx"
+              disabled={!!progress}
+              onChange={(ev) => {
+                const file = ev.target.files?.[0];
+                ev.target.value = "";
+                if (file) run(() => loadFile(file));
+              }}
+            />
+          </label>
+        )}
       </div>
       <p role="status">{progress || message}</p>
       {plan && (
         <>
+          {plan.additions.map((g) => (
+            <div key={g.sheet} className="picker">
+              <label>
+                <input
+                  style={{ width: "auto" }}
+                  type="checkbox"
+                  disabled={!!g.blocked || !!progress}
+                  checked={adds.includes(g.sheet)}
+                  onChange={(ev) =>
+                    include(
+                      ev.target.checked
+                        ? [...adds, g.sheet]
+                        : adds.filter((s) => s !== g.sheet),
+                    )
+                  }
+                />{" "}
+                Append {g.tickets.length} to {g.sheet}
+              </label>
+              <span>
+                {g.tickets.map((t) => t.id).join(", ")} ·{" "}
+                {g.blocked || "After row " + g.template}
+                {g.missing.length ? " · Omitted: " + g.missing.join(", ") : ""}
+              </span>
+            </div>
+          ))}
           <h2>
             {plan.matched} matched cases · {changes.length} field differences
           </h2>
@@ -475,9 +627,17 @@ export function ExcelCopy({ data }: { data: Data }) {
                 <option key={s}>{s}</option>
               ))}
             </select>
-            <button onClick={() => pick(new Set())}>Clear selection</button>
             <button
-              onClick={() =>
+              onClick={() => {
+                include([]);
+                pick(new Set());
+              }}
+            >
+              Clear selection
+            </button>
+            <button
+              onClick={() => (
+                include([]),
                 pick(
                   new Set(
                     changes
@@ -485,7 +645,7 @@ export function ExcelCopy({ data }: { data: Data }) {
                       .map((c) => c.key),
                   ),
                 )
-              }
+              )}
             >
               Select app edits only
             </button>
@@ -545,15 +705,16 @@ export function ExcelCopy({ data }: { data: Data }) {
           </div>
           <div className="tools">
             <span>
-              All selected fields across filters will be copied. New rows are
-              not inserted. The original and SharePoint remain unchanged.
+              All selected fields across filters will be copied. New rows
+              require explicit selection. The original and SharePoint remain
+              unchanged.
             </span>
             <button
               className="primary"
-              disabled={!selected.length || !!progress}
+              disabled={!count || !!progress}
               onClick={() => run(save)}
             >
-              Save copy · {selected.length}
+              Save copy · {count}
             </button>
           </div>
         </>

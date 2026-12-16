@@ -574,3 +574,11 @@ aside {
   height: 17px;
   accent-color: #185eca;
 }
+aside sup:after {
+  content: attr(data-count);
+  background: #2959a8;
+  color: white;
+  border-radius: 8px;
+  padding: 1px 6px;
+  margin-left: 6px;
+}
