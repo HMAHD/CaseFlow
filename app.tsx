@@ -1,3 +1,4 @@
+import { ExcelCopy } from "./excel-copy";
 import { Recovery } from "./recovery";
 import {
   caseKey,
@@ -26,6 +27,7 @@ const pages = [
   "Change requests",
   "Excel import",
   "Backup & restore",
+  "Excel copy",
 ];
 const key = "caseflow-preview-v1";
 const now = new Date();
@@ -77,6 +79,7 @@ export type Ticket = (typeof sample)[number] & {
   opportunity?: string;
   estimate?: string[];
   history?: string[];
+  excelLink?: string;
 };
 type Report = {
   start: string;
@@ -208,6 +211,7 @@ function App({ initial }: { initial: Data }) {
                 "Estimate work across ten activities",
                 "Scan all worksheets and correct flagged cases",
                 "Save a backup or recover an earlier workspace",
+                "Compare a workbook and save selected changes to a new copy",
               ][i]
             }
             className={page === i ? "active" : ""}
@@ -215,7 +219,7 @@ function App({ initial }: { initial: Data }) {
           >
             <span
               aria-hidden="true"
-              data-icon={["◫", "☷", "▣", "▤", "◎", "⇄", "⇩", "↺"][i]}
+              data-icon={["◫", "☷", "▣", "▤", "◎", "⇄", "⇩", "↺", "⇧"][i]}
             />
             {name}
           </button>
@@ -271,7 +275,9 @@ function App({ initial }: { initial: Data }) {
         <div hidden={page !== 6}>
           <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
-        {page === 7 ? (
+        {page === 8 ? (
+          <ExcelCopy data={data} />
+        ) : page === 7 ? (
           <Recovery
             data={data}
             busy={busy}
