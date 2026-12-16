@@ -111,6 +111,17 @@ function validate(data: Data) {
     !data.reports.every(
       (r) =>
         r &&
+        [r.previous, r.reopened].every(
+          (n) => n === undefined || (Number.isSafeInteger(n) && n >= 0),
+        ) &&
+        (r.actions === undefined ||
+          (Array.isArray(r.actions) &&
+            r.actions.every(
+              (a) =>
+                a &&
+                strings([a.issue, a.decision, a.owner, a.due]) &&
+                typeof a.done === "boolean",
+            ))) &&
         (r.asOf === undefined || typeof r.asOf === "string") &&
         strings([r.date, r.start, r.time, r.notes]) &&
         checkRows(r.rows),

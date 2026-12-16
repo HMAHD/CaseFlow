@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3 — Friday reporting
+
+- Assign meeting actions and dates. Save immutable revisions and carry open items into the next meeting. Compare open totals with the previous Friday and count recorded reopenings.
+- Present an archived dashboard or export PNG, a three-sheet Excel report and summary or detailed print views.
+
 ## 0.9.2 — Workbook and case list preview
 
 - Save field overrides in workspace backups. Reload them for matching sheet names and column layouts, then apply and recheck.

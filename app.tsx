@@ -1,3 +1,4 @@
+import { Actions, Exports, type Action } from "./meeting";
 import { Executive } from "./summary";
 import { record } from "./storage";
 import { About } from "./about";
@@ -121,7 +122,10 @@ export type Ticket = (typeof sample)[number] & {
   createdHere?: string;
   excelLink?: string;
 };
-type Report = {
+export type Report = {
+  actions?: Action[];
+  previous?: number;
+  reopened?: number;
   start: string;
   date: string;
   rows: Ticket[];
@@ -179,7 +183,14 @@ function App({ initial }: { initial: Data }) {
     start = day(offset - 6, today);
   const draftKey = "review-" + friday;
   const [drafts, updateDrafts] = useState<Record<string, string>>({});
-  const notes = drafts[draftKey] ?? localStorage.getItem(draftKey) ?? "";
+  function currentReport() {
+    return latest.current.reports.find((r) => r.date === friday);
+  }
+  const getNotes = () =>
+    drafts[draftKey] ??
+    localStorage.getItem(draftKey) ??
+    currentReport()?.notes ??
+    "";
   function n(text: string) {
     updateDrafts((prev) => ({ ...prev, [draftKey]: text }));
     try {
@@ -193,6 +204,7 @@ function App({ initial }: { initial: Data }) {
   const latest = React.useRef(initial);
   const original = React.useRef<Ticket | null>(null);
   const [data, set] = useState(initial);
+  const notes = getNotes();
   const [client, choose] = useState("");
   const [busy, lock] = useState(false);
   const [page, p] = useState(0),
@@ -267,6 +279,47 @@ function App({ initial }: { initial: Data }) {
     (x) => !["Completed", "Cancelled"].includes(x.status),
   );
   const week = archive?.date || friday;
+  const prior = data.reports.find((r) => r.date === day(-7, friday));
+  const previous = archive
+    ? archive.previous
+    : prior?.rows.filter((t) => !["Completed", "Cancelled"].includes(t.status))
+        .length;
+  const reopened = archive
+    ? archive.reopened
+    : rows.reduce(
+        (count, t) =>
+          count +
+          (t.transitions || []).filter(
+            (e) =>
+              e.from === "Completed" &&
+              e.to !== "Completed" &&
+              e.date >= start &&
+              e.date <= today,
+          ).length,
+        0,
+      );
+  const actionKey = "actions-" + friday;
+  const [pendingActions, updateActions] = useState<Record<string, Action[]>>(
+    {},
+  );
+  const actions = archive
+    ? archive.actions || []
+    : (pendingActions[actionKey] ??
+      JSON.parse(localStorage.getItem(actionKey) || "null") ??
+      currentReport()?.actions ??
+      data.reports
+        .find((r) => r.date < friday)
+        ?.actions?.filter((a) => !a.done) ??
+      []);
+  function setActions(items: Action[]) {
+    updateActions((old) => ({ ...old, [actionKey]: items }));
+    try {
+      localStorage.setItem(actionKey, JSON.stringify(items));
+    } catch {
+      alert("Draft storage full. Save a snapshot before leaving.");
+    }
+  }
+
   const matches = (x: Ticket, s: string) =>
     !s ||
     (s === "Open"
@@ -579,6 +632,11 @@ function App({ initial }: { initial: Data }) {
               storeView(null);
               touch([]);
               localStorage.removeItem("recentCustomers");
+              for (const key of Object.keys(localStorage))
+                if (/^(review|actions)-\d{4}-/.test(key))
+                  localStorage.removeItem(key);
+              updateActions({});
+              updateDrafts({});
               remount((x) => x + 1);
               n("");
               return true;
@@ -731,6 +789,20 @@ function App({ initial }: { initial: Data }) {
                   }{" "}
                   completed without a finish date · excluded from weekly totals
                 </p>
+                <p>
+                  {previous === undefined
+                    ? "No previous Friday comparison"
+                    : (open.length - previous > 0 ? "+" : "") +
+                      (open.length - previous) +
+                      " open vs last Friday"}{" "}
+                  · {reopened ?? "Unknown"} recorded reopenings
+                </p>
+                <Actions
+                  items={actions}
+                  rows={rows}
+                  disabled={busy}
+                  set={archive ? undefined : setActions}
+                />
                 {archive ? (
                   <p style={{ whiteSpace: "pre-wrap" }}>{archive.notes}</p>
                 ) : (
@@ -753,7 +825,22 @@ function App({ initial }: { initial: Data }) {
                           "The date changed. Review the updated totals before saving.",
                         );
                       }
+                      if (
+                        actions.some(
+                          (a) =>
+                            !a.issue.trim() ||
+                            !a.decision.trim() ||
+                            !a.owner.trim() ||
+                            !a.due,
+                        )
+                      )
+                        return alert(
+                          "Complete each action’s topic, decision, owner and follow-up date before saving.",
+                        );
                       const r = {
+                        actions,
+                        previous,
+                        reopened,
                         start,
                         date: friday,
                         asOf: day(),
@@ -779,7 +866,8 @@ function App({ initial }: { initial: Data }) {
                       go(3);
                       includeDetail(false);
                       a(r);
-                      n("");
+                      localStorage.removeItem(actionKey);
+                      localStorage.removeItem(draftKey);
                     }}
                   >
                     Save snapshot
@@ -787,6 +875,7 @@ function App({ initial }: { initial: Data }) {
                 )}{" "}
                 {archive && (
                   <>
+                    <Exports report={archive} open={open} done={done} />
                     <label className="printOption">
                       <input
                         type="checkbox"
