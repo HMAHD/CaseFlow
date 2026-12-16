@@ -6,6 +6,11 @@ s=w.active
 s.title='Test'
 s.append(['Case ID','Support Request Description','Status','Priority','Effort Hrs'])
 for row in [['XX','Check order','In progress','Medium',2],['XX','Duplicate','Completed','High',3],['ZZ','Review','Unmapped','Low',1]]: s.append(row)
+second=w.create_sheet('Beta')
+second.append([c.value for c in s[1]])
+second.append(['YY','Another case','Pending','Low',1])
+second.append(['XX','Cross sheet duplicate','Completed','High',0])
+w.create_sheet('Summary')
 w.save('dist/test.xlsx')
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=__import__('os').getenv('CHROMIUM_PATH'))
@@ -28,6 +33,23 @@ with sync_playwright() as pw:
  click('Excel import')
  f=p.locator('input[type=file]')
  f.set_input_files('dist/test.xlsx')
- click('Preview sheet')
- click('1 ready · 2 skipped');click('Import valid cases')
- p.get_by_text('Imported 1 cases').wait_for()
+ click('Review 2')
+ p.get_by_text('Fix',exact=True).first.click()
+ assert p.get_by_text('Add to ready').is_disabled()
+ p.locator('dialog input').first.fill('XX2')
+ click('Add to ready')
+ click('All cases');click('Excel import')
+ click('Import 4 ready')
+ p.get_by_text('Imported 4 cases.',exact=False).wait_for()
+ p.get_by_text('Fix',exact=True).first.click()
+ p.locator('dialog select').first.select_option('Waiting')
+ click('Add to ready')
+ click('Import 1 ready')
+ click('All cases')
+ assert p.get_by_text('ZZ',exact=True).count()==1
+ assert p.get_by_text('XX',exact=True).count()==2
+ p.get_by_text('XX',exact=True).first.click()
+ p.locator('dialog input').first.fill('Only one changed')
+ click('Save case')
+ assert p.get_by_text('Only one changed',exact=False).count()==1
+ assert p.get_by_text('Cross sheet duplicate',exact=False).count()==1
