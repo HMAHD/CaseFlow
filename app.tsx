@@ -38,7 +38,11 @@ const sample = [
   note: i === 1 ? "Awaiting customer approval" : "",
   closed: [4, 7, 10].includes(i) ? day() : "",
 }));
-type Ticket = (typeof sample)[number];
+type Ticket = (typeof sample)[number] & {
+  due?: string;
+  hours?: string;
+  kind?: string;
+};
 type Report = {
   start: string;
   date: string;
@@ -47,25 +51,56 @@ type Report = {
   time: string;
 };
 type Data = { rows: Ticket[]; reports: Report[] };
-function App() {
-  const [data, set] = useState<Data>(
-    () =>
-      JSON.parse(localStorage.getItem(key) || "null") || {
-        rows: sample,
-        reports: [],
-      },
-  );
+
+const invoke = (window as any).__TAURI__?.core.invoke;
+let revision = 0;
+async function persist(data: Data) {
+  const payload = JSON.stringify(data);
+  if (invoke) {
+    await invoke("save_workspace", { revision, payload });
+    revision++;
+  } else localStorage.setItem(key, payload);
+}
+async function load() {
+  const [version, payload] = invoke
+    ? await invoke("load_workspace")
+    : [0, null];
+  revision = version;
+  const initial = JSON.parse(
+    payload ?? localStorage.getItem(key) ?? "null",
+  ) ?? { rows: sample, reports: [] };
+  if (!Array.isArray(initial.rows) || !Array.isArray(initial.reports))
+    throw Error("Invalid workspace");
+  if (invoke && !payload) await persist(initial);
+  return initial;
+}
+function App({ initial }: { initial: Data }) {
+  const [data, set] = useState(initial);
+  const [client, choose] = useState("");
+  const [busy, lock] = useState(false);
   const [page, p] = useState(0),
     [filter, f] = useState(""),
     [search, q] = useState(""),
     [edit, e] = useState<Ticket | null>(null),
     [archive, a] = useState<Report | null>(null),
     [notes, n] = useState("");
-  function save(value: Data) {
-    localStorage.setItem(key, JSON.stringify(value));
-    set(value);
+
+  async function save(value: Data) {
+    if (busy) return false;
+    lock(true);
+    try {
+      await persist(value);
+      set(value);
+      return true;
+    } catch (err) {
+      window.alert("Could not save. " + String(err));
+      return false;
+    } finally {
+      lock(false);
+    }
   }
   function go(i: number, status = "") {
+    choose("");
     p(i);
     f(status);
     q("");
@@ -78,6 +113,7 @@ function App() {
     !s || (s === "Open" ? x.status !== states[3] : x.status === s);
   const visible = rows.filter(
     (x) =>
+      (!client || client === x.customer) &&
       matches(x, filter) &&
       [x.id, x.title, x.customer, x.owner, x.note]
         .join(" ")
@@ -88,15 +124,20 @@ function App() {
   const done = rows.filter(
     (x) => x.closed >= (archive?.start || start) && x.closed <= week,
   );
+  const overdue = (x: Ticket) => x.due && x.due < day() && !x.closed;
   const list = weekly
     ? [...open, ...done]
     : page === 0
-      ? open.filter((x) => x.priority === "High")
+      ? open.filter((x) => x.priority === "High" || overdue(x) || !x.owner)
       : visible;
+  const customers = Array.from(new Set(rows.map((x) => x.customer))).sort();
+  const high = open.filter((x) => x.priority === "High").length;
   return (
     <>
       <aside>
-        <strong>◩　CaseFlow</strong>
+        <strong>
+          <em>≡</em> CaseFlow
+        </strong>
         <small>WORKSPACE</small>
         {pages.map((name, i) => (
           <button
@@ -104,11 +145,12 @@ function App() {
             className={page === i ? "active" : ""}
             onClick={() => go(i)}
           >
+            <span aria-hidden="true" data-icon={["◫", "☷", "▣", "▤"][i]} />
             {name}
           </button>
         ))}
         <footer>
-          Preview · Sample data
+          {invoke ? "SQLite" : "Browser"} · Preview
           <br />
           SharePoint disconnected
         </footer>
@@ -170,23 +212,44 @@ function App() {
               </div>
             )}
             {page === 0 && (
-              <section>
-                <h2>Open cases by customer</h2>
-                {Array.from(new Set(open.map((x) => x.customer))).map((c) => {
-                  let count = open.filter((x) => x.customer === c).length;
-                  return (
-                    <div className="bar" key={c}>
-                      {c}
-                      <span>
-                        <div
-                          style={{ width: (100 * count) / open.length + "%" }}
-                        />
-                      </span>
-                      {count}
-                    </div>
-                  );
-                })}
-              </section>
+              <div className="overview">
+                <section>
+                  <h2>Open cases by customer</h2>
+                  {!open.length && "All caught up"}
+                  {Array.from(new Set(open.map((x) => x.customer))).map((c) => {
+                    let count = open.filter((x) => x.customer === c).length;
+                    return (
+                      <button
+                        className="bar"
+                        key={c}
+                        onClick={() => {
+                          go(1, "Open");
+                          choose(c);
+                        }}
+                      >
+                        {c}
+                        <span>
+                          <div
+                            style={{ width: (100 * count) / open.length + "%" }}
+                          />
+                        </span>
+                        {count}
+                      </button>
+                    );
+                  })}
+                </section>
+                <section className="brief">
+                  <small>FRIDAY REVIEW · {friday}</small>
+                  <h2>{done.length} completed this week</h2>
+                  <p>
+                    {high} high priority · {open.filter(overdue).length} overdue
+                  </p>
+                  <p>
+                    {open.filter((x) => !x.owner).length} waiting for an owner
+                  </p>
+                  <button onClick={() => go(2)}>Prepare review →</button>
+                </section>
+              </div>
             )}
             {weekly && (
               <section>
@@ -206,7 +269,8 @@ function App() {
                 {!archive && (
                   <button
                     className="primary"
-                    onClick={() => {
+                    disabled={busy}
+                    onClick={async () => {
                       const r = {
                         start,
                         date: friday,
@@ -214,7 +278,13 @@ function App() {
                         notes,
                         time: new Date().toLocaleString(),
                       };
-                      save({ ...data, reports: [r, ...data.reports] });
+                      if (
+                        !(await save({
+                          ...data,
+                          reports: [r, ...data.reports],
+                        }))
+                      )
+                        return;
                       go(3);
                       a(r);
                       n("");
@@ -233,7 +303,7 @@ function App() {
             <section>
               <h2>
                 {page === 0
-                  ? "High priority · Open"
+                  ? "Needs attention"
                   : weekly
                     ? "Weekly case list"
                     : "Cases"}{" "}
@@ -246,6 +316,16 @@ function App() {
                     value={search}
                     onChange={(ev) => q(ev.target.value)}
                   />{" "}
+                  <select
+                    aria-label="Customer"
+                    value={client}
+                    onChange={(ev) => choose(ev.target.value)}
+                  >
+                    <option value="">All customers</option>
+                    {customers.map((c) => (
+                      <option key={c}>{c}</option>
+                    ))}
+                  </select>{" "}
                   <select value={filter} onChange={(ev) => f(ev.target.value)}>
                     <option value="">All statuses</option>
                     {["Open", ...states].map((s) => (
@@ -278,6 +358,12 @@ function App() {
                       <td>
                         {x.title}
                         <div>{x.note}</div>
+                        {x.due && (
+                          <div className={!archive && overdue(x) ? "late" : ""}>
+                            Due {x.due}
+                          </div>
+                        )}
+                        {x.hours && <div>{x.hours} h</div>}
                       </td>
                       <td>{x.customer}</td>
                       <td>{x.owner || "Unassigned"}</td>
@@ -305,25 +391,35 @@ function App() {
         )}
       </main>
       {edit && (
-        <dialog open>
+        <dialog
+          ref={(el) => {
+            if (el && !el.open) el.showModal();
+          }}
+          onCancel={() => e(null)}
+        >
           <form
-            onSubmit={(ev) => {
+            onSubmit={async (ev) => {
               ev.preventDefault();
               const old = rows.find((x) => x.id === edit.id);
               const item = {
                 ...edit,
                 closed: edit.status === "Completed" ? edit.closed || day() : "",
               };
-              save({
-                ...data,
-                rows: old
-                  ? rows.map((x) => (x === old ? item : x))
-                  : [item, ...rows],
-              });
+              if (
+                !(await save({
+                  ...data,
+                  rows: old
+                    ? rows.map((x) => (x === old ? item : x))
+                    : [item, ...rows],
+                }))
+              )
+                return;
               e(null);
             }}
           >
-            <h2>{edit.id}</h2>
+            <h2>
+              {edit.title ? "Case details" : "New case"} · {edit.id}
+            </h2>
             {(
               [
                 "title",
@@ -331,14 +427,23 @@ function App() {
                 "owner",
                 "priority",
                 "status",
+                "due",
+                "hours",
                 "note",
               ] as const
             ).map((k) => (
               <label key={k}>
-                {k === "note" ? "Next action" : k}
+                {(
+                  {
+                    due: "Due date",
+                    hours: "Effort (hours)",
+                    note: "Next action",
+                    title: "Case title",
+                  } as Record<string, string>
+                )[k] || k}
                 {["priority", "status"].includes(k) ? (
                   <select
-                    value={edit[k]}
+                    value={edit[k] ?? ""}
                     onChange={(ev) => e({ ...edit, [k]: ev.target.value })}
                   >
                     {(k === "status" ? states : ["High", "Medium", "Low"]).map(
@@ -349,24 +454,44 @@ function App() {
                   </select>
                 ) : (
                   <input
+                    type={
+                      k === "due" ? "date" : k === "hours" ? "number" : "text"
+                    }
+                    min={k === "hours" ? 0 : undefined}
+                    step="any"
+                    list={k === "customer" || k === "owner" ? k : undefined}
                     required={["title", "customer"].includes(k)}
                     pattern={
                       ["title", "customer"].includes(k) ? ".*\\S.*" : undefined
                     }
-                    value={edit[k]}
+                    value={edit[k] ?? ""}
                     onChange={(ev) => e({ ...edit, [k]: ev.target.value })}
                   />
                 )}
               </label>
             ))}
+            {(["customer", "owner"] as const).map((field) => (
+              <datalist key={field} id={field}>
+                {Array.from(new Set(rows.map((r) => r[field]))).map((v) => (
+                  <option key={v} value={v} />
+                ))}
+              </datalist>
+            ))}
             <button type="button" onClick={() => e(null)}>
               Cancel
             </button>{" "}
-            <button className="primary">Save case</button>
+            <button disabled={busy} className="primary">
+              Save case
+            </button>
           </form>
         </dialog>
       )}
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const root = createRoot(document.getElementById("root")!);
+load()
+  .then((initial) => root.render(<App initial={initial} />))
+  .catch((err) =>
+    root.render(<section>Could not open the workspace. {String(err)}</section>),
+  );

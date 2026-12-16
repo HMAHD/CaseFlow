@@ -1,7 +1,7 @@
 {
   "name": "caseflow",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "scripts": {
     "build": "esbuild app.tsx --bundle --minify --outfile=dist/app.js && node build.cjs",
     "desktop": "tauri build"

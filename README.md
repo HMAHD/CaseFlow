@@ -1,6 +1,6 @@
-# CaseFlow 0.1 preview
+# CaseFlow 0.2 preview
 
-Use synthetic cases only. This prototype stores edits and snapshots in browser or WebView local storage. Clearing storage loses them. No authentication, licensing, SQLite, or Excel connection yet.
+Use synthetic cases only. The Windows app saves the preview workspace as a versioned JSON document in preview.sqlite under the local app data directory. First launch imports the current WebView preview data if available. The standalone HTML uses browser storage only. No authentication, licensing or Excel connection yet.
 
 Run `npm ci` and `npm run build` with Node 22. Open dist/index.html. For Windows install Rust stable MSVC, C++ build tools, Windows SDK and WebView2, then run `npm run desktop`. The Windows workflow builds an unsigned preview installer.
 
