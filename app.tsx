@@ -201,6 +201,15 @@ function App({ initial }: { initial: Data }) {
     [archive, a] = useState<Report | null>(null);
 
   const saving = React.useRef(false);
+  React.useEffect(() => {
+    function warnDuringSave(event: BeforeUnloadEvent) {
+      if (!saving.current) return;
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warnDuringSave);
+    return () => window.removeEventListener("beforeunload", warnDuringSave);
+  }, []);
   const baseline = React.useRef<Ticket | null>(null);
   function openEditor(ticket: Ticket) {
     baseline.current = ticket;
