@@ -90,6 +90,7 @@ type Report = {
   time: string;
 };
 export type Data = {
+  receipt?: { name: string; hash: string; backup: string; time: string };
   queue?: Record<string, string>;
   profiles?: Profile[];
   rows: Ticket[];
@@ -239,7 +240,7 @@ function App({ initial }: { initial: Data }) {
         <footer>
           {invoke ? "SQLite" : "Browser"} · Preview
           <br />
-          SharePoint disconnected
+          {data.receipt ? "Local update recorded" : "No cloud connection"}
         </footer>
       </aside>
       <main>

@@ -6,6 +6,7 @@ export type Batch = {
   sheet: string;
   path: string;
   template: number;
+  styleRow: number;
   columns: Record<string, string>;
   tickets: Ticket[];
   missing: string[];
@@ -43,10 +44,23 @@ export function batches(all: Entry[], rows: Ticket[]) {
       ][]) {
         if (col in last.source) columns[k] = col;
       }
+    let destination = last.line;
+    // Leave reserved IDs in place. Never treat arbitrary footer labels as slots.
+    for (const e of all) {
+      if (
+        e.sheet === sheet &&
+        e.line === destination + 1 &&
+        !e.row.title &&
+        !e.raw &&
+        /^[A-Za-z0-9_-]+#\d+$/.test(e.row.id)
+      )
+        destination = e.line;
+    }
     const batch: Batch = {
       sheet,
       path: last.path,
-      template: last.line,
+      template: destination,
+      styleRow: last.line,
       columns,
       tickets,
       missing: [],
@@ -131,11 +145,12 @@ export function append(xml: string, b: Batch) {
     end = start + b.tickets.length;
   if (end > 1048576 || /<(?:sheetProtection|tableParts)\b/.test(xml))
     throw Error("Protected or structured sheet");
-  const template = rowAt(xml, start);
-  if (!template) throw Error("No template row");
+  const template = rowAt(xml, start),
+    layout = rowAt(xml, b.styleRow);
+  if (!template || !layout) throw Error("No template row");
   const styles = new Map<string, string>(),
     formulas = new Map<string, string>();
-  for (const [raw] of template[0].matchAll(cells)) {
+  for (const [raw] of layout[0].matchAll(cells)) {
     const col = /\br="([A-Z]+)\d+"/.exec(raw)?.[1];
     if (!col) throw Error("Missing cell reference");
     styles.set(col, raw.match(/\bs="\d+"/)?.[0] || "");
@@ -151,14 +166,19 @@ export function append(xml: string, b: Batch) {
   for (const m of xml.matchAll(
     /<mergeCell\b[^>]*ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/g,
   )) {
-    if (+m[4] < start || +m[2] > end) continue;
+    if (
+      +m[4] < b.styleRow ||
+      +m[2] > end ||
+      (+m[2] > b.styleRow && +m[4] <= start)
+    )
+      continue;
     if (
       +m[2] === +m[4] &&
       +m[2] > start &&
-      xml.includes('ref="' + m[1] + start + ":" + m[3] + start + '"')
+      xml.includes('ref="' + m[1] + b.styleRow + ":" + m[3] + b.styleRow + '"')
     )
       continue;
-    if (+m[2] !== start || +m[4] !== start)
+    if (+m[2] !== b.styleRow || +m[4] !== b.styleRow)
       throw Error("Merged area overlaps destination");
     for (let n = start + 1; n <= end; n++)
       if (!xml.includes('ref="' + m[1] + n + ":" + m[3] + n + '"'))
@@ -186,7 +206,10 @@ export function append(xml: string, b: Batch) {
         if (formulas.has(col)) {
           if (value) throw Error("Template formula overlaps " + key);
           return (
-            open + "><f>" + formula(formulas.get(col)!, start, n) + "</f></c>"
+            open +
+            "><f>" +
+            formula(formulas.get(col)!, b.styleRow, n) +
+            "</f></c>"
           );
         }
         if (!value) return open + "/>";
@@ -232,7 +255,9 @@ export function append(xml: string, b: Batch) {
   return xml.replace(
     /<f>((?:SUM|COUNT|COUNTA)\(\$?([A-Z]+)\$?(\d+):\$?\2\$?)(\d+)\)<\/f>/g,
     (raw, head, col, first, last, pos) =>
-      +last === start && +first <= start && pos < template.index
+      (+last === start || +last === b.styleRow) &&
+      +first <= start &&
+      pos < template.index
         ? "<f>" + head + end + ")</f>"
         : raw,
   );

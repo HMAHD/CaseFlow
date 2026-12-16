@@ -1,6 +1,6 @@
 [package]
 name = "caseflow"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2021"
 build = "build.rs"
 
@@ -11,3 +11,4 @@ tauri-build = "2"
 tauri = "2"
 rusqlite = { version = "0.32", features = ["bundled"] }
 rfd = "0.15"
+tempfile = "3"
