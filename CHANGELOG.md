@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 — Preview
+
+- Publish verified universal macOS disk images and Windows installers together.
+- Add customer profiles, estimated contract balances, change request estimates and case history.
+- Preview customer worksheets and append validated cases without changing Excel.
+
 ## 0.2.0 — Preview
 
 - Save the desktop workspace in SQLite and reject stale changes.
