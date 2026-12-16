@@ -30,7 +30,7 @@ const icons = [
   FileUp,
   Settings,
 ];
-import { ExcelCopy } from "./excel-copy";
+import { ExcelCopy, autoUpdate } from "./excel-copy";
 import { Recovery } from "./recovery";
 import {
   caseKey,
@@ -242,7 +242,8 @@ function App({
     )
       e(null);
   }
-  async function save(value: Data) {
+  const [syncNotice, notice] = useState("");
+  async function save(value: Data, pair?: [Ticket, Ticket]) {
     if (saving.current || latest.current !== data) return false;
     saving.current = true;
     lock(true);
@@ -250,6 +251,24 @@ function App({
       await persist(value);
       latest.current = value;
       set(value);
+      if (invoke && pair && localStorage.getItem("autoWorkbook")) {
+        try {
+          await autoUpdate(value, pair[0], pair[1], async (next) => {
+            await persist(next);
+            latest.current = next;
+            set(next);
+          });
+          notice(
+            "Local workbook updated. Check OneDrive and SharePoint delivery.",
+          );
+        } catch (err) {
+          localStorage.removeItem("autoWorkbook");
+          notice(
+            "Case saved. Automatic updates paused. Open Excel copy. " +
+              String(err),
+          );
+        }
+      }
       return true;
     } catch (err) {
       window.alert("Could not save. " + String(err));
@@ -534,6 +553,11 @@ function App({
             workbook before retrying.
           </section>
         )}
+        {syncNotice && (
+          <section role="status" className="syncNotice">
+            {syncNotice} <button onClick={() => notice("")}>Dismiss</button>
+          </section>
+        )}
         <header>
           <div>
             <small>
@@ -634,6 +658,8 @@ function App({
                   "Restored. Clear the old import review before importing.",
                 );
               }
+              localStorage.removeItem("autoWorkbook");
+              notice("");
               localStorage.removeItem("caseView");
               storeView(null);
               touch([]);
@@ -1212,17 +1238,20 @@ function App({
                 transitions,
               };
               if (
-                !(await save({
-                  ...data,
-                  queue: {
-                    ...data.queue,
-                    ...(old ? { [caseKey(old)]: "" } : {}),
-                    [caseKey(item)]: "Pending",
+                !(await save(
+                  {
+                    ...data,
+                    queue: {
+                      ...data.queue,
+                      ...(old ? { [caseKey(old)]: "" } : {}),
+                      [caseKey(item)]: "Pending",
+                    },
+                    rows: old
+                      ? rows.map((x) => (x === old ? item : x))
+                      : [item, ...rows],
                   },
-                  rows: old
-                    ? rows.map((x) => (x === old ? item : x))
-                    : [item, ...rows],
-                }))
+                  old?.excelLink ? [old, item] : undefined,
+                ))
               )
                 return;
               remember(item.customer);
@@ -1243,7 +1272,7 @@ function App({
                 <X size={19} />
               </button>
             </div>
-            <div className="fields">
+            <div className="fields" inert={busy}>
               <p className="wide guide">
                 Case title and customer are required. Use the customer’s Excel
                 sheet name for workbook updates.

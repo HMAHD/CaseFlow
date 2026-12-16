@@ -453,6 +453,7 @@ function refreshed(
   if (!batch && !edits.length) return t;
   const raw = { ...link?.raw },
     initial = { ...link?.initial };
+  if (batch) for (const key of Object.keys(labels)) initial[key] = t[key] || "";
   for (const [key, col] of Object.entries(cols)) {
     if (!batch && link && !edits.some((c) => c.field === key)) continue;
     raw[key] = match.source[col];
@@ -474,6 +475,11 @@ export function ExcelCopy({
   data: Data;
   persist: (d: Data) => Promise<boolean>;
 }) {
+  const [linked, link] = useState(() => localStorage.getItem("autoWorkbook"));
+  function disconnect() {
+    localStorage.removeItem("autoWorkbook");
+    link(null);
+  }
   const [intent, changeIntent] = useState(() =>
     localStorage.getItem("writeIntent"),
   );
@@ -577,6 +583,7 @@ export function ExcelCopy({
         packet.set(plan.bytes, 4);
         packet.set(bytes, 4 + plan.bytes.length);
         if (update) {
+          disconnect();
           const hash = await digest(bytes);
           const rows = data.rows.map((t) =>
             refreshed(t, verified, selected, groups),
@@ -731,6 +738,12 @@ export function ExcelCopy({
           />
         </details>
       )}
+      {linked && (
+        <p>
+          Automatic updates enabled for {JSON.parse(linked).target}{" "}
+          <button onClick={disconnect}>Disconnect</button>
+        </p>
+      )}
       <div className="picker">
         <div>
           <h2>{plan?.file.name || "Compare with Excel"}</h2>
@@ -747,6 +760,7 @@ export function ExcelCopy({
               run(async () => {
                 const raw = await desktop("pick_workbook");
                 if (raw.byteLength) {
+                  disconnect();
                   set(null);
                   const [path, canUpdate] = await desktop("workbook_info");
                   choose(path);
@@ -777,6 +791,42 @@ export function ExcelCopy({
       <p role="status">{progress || message}</p>
       {plan && (
         <>
+          {windows && !linked && (
+            <details className="folder">
+              <summary>Automatic updates · Windows</summary>
+              <p>{target}</p>
+              <p>
+                For the sole editor only. Close Excel before editing cases.
+                Eligible edits replace this file after each save and create
+                unencrypted local backups. OneDrive may share changes. New cases
+                and conflicts need review. Selecting another workbook turns this
+                off.
+              </p>
+              <button
+                disabled={!!progress || !!intent || !plan.matched}
+                onClick={() =>
+                  run(async () => {
+                    if (
+                      !confirm(
+                        "Enable automatic replacement after eligible case saves?\n" +
+                          target +
+                          "\nThis stays on across restarts. Close Excel first.",
+                      )
+                    )
+                      return;
+                    const value = JSON.stringify({
+                      target,
+                      hash: await digest(plan.bytes),
+                    });
+                    localStorage.setItem("autoWorkbook", value);
+                    link(value);
+                  })
+                }
+              >
+                Enable automatic updates
+              </button>
+            </details>
+          )}
           {plan.additions.map((g) => (
             <div key={g.sheet} className="picker">
               <label>
@@ -945,4 +995,71 @@ export function ExcelCopy({
       )}
     </section>
   );
+}
+
+// Only apply a single linked case to the exact workbook the user approved.
+// Non-mapped fields, pending changes from another edit and external edits stop the write.
+export async function autoUpdate(
+  data: Data,
+  old: Ticket,
+  item: Ticket,
+  commit: (d: Data) => Promise<void>,
+) {
+  const { target, hash } = JSON.parse(localStorage.getItem("autoWorkbook")!);
+  if (!old.excelLink || localStorage.getItem("writeIntent"))
+    throw Error("Compare this case manually.");
+  const raw = await desktop("read_linked_workbook", { target });
+  const source = new Uint8Array(raw);
+  if ((await digest(source)) !== hash)
+    throw Error("Workbook changed. Compare the latest file.");
+  const plan = await compare(
+    new File([source], "linked.xlsx"),
+    { rows: [item], reports: [] },
+    () => {},
+  );
+  const selected = plan.changes;
+  const fields = Object.keys(labels).filter(
+    (k) => (old[k] ?? "") !== (item[k] ?? ""),
+  );
+  if (
+    !fields.length ||
+    plan.matched !== 1 ||
+    plan.incomplete.size ||
+    selected.length !== fields.length ||
+    selected.some(
+      (c) => c.blocked || c.kind !== "App edit" || !fields.includes(c.field),
+    ) ||
+    JSON.stringify(old.estimate) !== JSON.stringify(item.estimate)
+  )
+    throw Error("Some changes need manual review.");
+  const { bytes, verified } = await generate(plan, selected, [], () => {});
+  const updated = refreshed(item, verified, selected, []);
+  if (updated === item) throw Error("Could not verify linked case.");
+  const packet = new Uint8Array(4 + source.length + bytes.length);
+  new DataView(packet.buffer).setUint32(0, source.length, true);
+  packet.set(source, 4);
+  packet.set(bytes, source.length + 4);
+  const marker = { target, source: hash, hash: await digest(bytes) };
+  localStorage.setItem("writeIntent", JSON.stringify(marker));
+  const backup = await desktop(
+    "update_local_workbook",
+    packetFor(target, packet),
+  );
+  localStorage.setItem("writeIntent", JSON.stringify({ ...marker, backup }));
+  await commit({
+    ...data,
+    rows: data.rows.map((t) => (t === item ? updated : t)),
+    queue: { ...data.queue, [caseKey(item)]: "Local write · cloud unverified" },
+    receipt: {
+      backup,
+      hash: marker.hash,
+      name: target,
+      time: new Date().toLocaleString(),
+    },
+  });
+  localStorage.setItem(
+    "autoWorkbook",
+    JSON.stringify({ target, hash: marker.hash }),
+  );
+  localStorage.removeItem("writeIntent");
 }

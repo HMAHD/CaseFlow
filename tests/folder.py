@@ -26,7 +26,7 @@ with sync_playwright() as pw:
         if(cmd==='load_workspace')return [0,null]
         if(cmd==='save_workspace'){window.saved=JSON.parse(args.payload);return}
         if(cmd==='workbook_info')return ['/Team/Orbit.xlsx',true]
-        if(cmd==='pick_workbook')return raw.buffer
+        if(cmd==='pick_workbook'||cmd==='read_linked_workbook')return raw.buffer
         if(cmd==='update_local_workbook'){
             const view=new DataView(args),offset=4+view.getUint32(0,true)
             if(new TextDecoder().decode(args.slice(4,offset))!=='/Team/Orbit.xlsx')throw Error('Wrong path')
@@ -70,4 +70,24 @@ with sync_playwright() as pw:
     page.get_by_label('Check downloaded copy').set_input_files(
         {'name':'again.xlsx','mimeType':'application/octet-stream','buffer':output})
     page.get_by_text('File matches',exact=False).wait_for()
+    click('Compare workbook')
+    click('Automatic updates · Windows')
+    click('Enable automatic updates')
+    page.get_by_text("Disconnect",exact=True).wait_for()
+    click("All cases")
+    click("New work")
+    inputs.first.fill("Changed automatically")
+    click("Save case")
+    page.locator("dialog.editor").wait_for(state="detached")
+    auto=bytes(page.evaluate('Array.from(raw)'))
+    assert load_workbook(BytesIO(auto)).active['B4'].value=="Changed automatically"
+    click("Dismiss")
+    page.evaluate("window.raw[100]^=1")
+    click("Changed automatically")
+    inputs.first.fill("Saved only in CaseFlow")
+    click("Save case")
+    page.get_by_text("Automatic updates paused",exact=False).wait_for()
+    assert page.evaluate("localStorage.getItem('autoWorkbook')") is None
+    assert page.evaluate("saved.rows[0].title")=="Saved only in CaseFlow"
+    assert page.evaluate("saved.queue[Object.keys(saved.queue)[0]]")=="Pending"
     browser.close()

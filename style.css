@@ -1017,3 +1017,8 @@ th[aria-sort] button {
   font-family: monospace;
   letter-spacing: 1px;
 }
+@media print {
+  .syncNotice {
+    display: none;
+  }
+}

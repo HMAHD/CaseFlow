@@ -103,3 +103,20 @@ fn guards_and_recovery(){
     assert_eq!(fs::read(second).unwrap(),output);
     assert_eq!(fs::read(&path).unwrap(),input);
 }
+
+#[tauri::command]
+pub fn read_linked_workbook(app:tauri::AppHandle, target:String)->Result<tauri::ipc::Response,String>{
+    super::licence::require(&app)?;
+    if !cfg!(windows){return Err("Automatic updates require Windows".into())}
+    let dir=app.path().app_local_data_dir().map_err(|e|e.to_string())?;
+    if fs::read_to_string(dir.join("last-workbook.txt")).ok().as_deref()!=Some(target.as_str()){
+        return Err("Workbook selection changed. Compare again.".into())
+    }
+    let path=Path::new(&target);
+    if !target.to_ascii_lowercase().ends_with(".xlsx") || !fs::symlink_metadata(path).map_err(|e|e.to_string())?.is_file(){
+        return Err("Expected a local Excel workbook".into())
+    }
+    let raw=fs::read(path).map_err(|e|e.to_string())?;
+    *super::SOURCE.lock().map_err(|e|e.to_string())?=Some(path.to_owned());
+    Ok(tauri::ipc::Response::new(raw))
+}

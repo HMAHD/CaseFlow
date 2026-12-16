@@ -1,11 +1,11 @@
 {
   "productName": "CaseFlow",
-  "version": "0.9.4",
+  "version": "1.0.0",
   "identifier": "com.hmahd.caseflow",
   "app": {
     "windows": [
       {
-        "title": "CaseFlow Preview",
+        "title": "CaseFlow • Personal Edition",
         "width": 1200,
         "height": 750,
         "minWidth": 900,
@@ -25,6 +25,21 @@
     ],
     "icon": [
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "AIAPP.lk",
+    "shortDescription": "Manage support cases and Friday reviews",
+    "windows": {
+      "allowDowngrades": false,
+      "webviewInstallMode": {
+        "type": "embedBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installMode": "currentUser",
+        "compression": "lzma",
+        "startMenuFolder": "CaseFlow"
+      }
+    }
   }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 — Personal Edition
+
+- Add optional automatic replacement on Windows for eligible edits to linked cases. A changed workbook or a protected, incomplete or conflicting edit pauses the connection for review. New cases require explicit approval. Local writes do not confirm cloud delivery.
+- Ship a versioned, current-user x64 Setup executable with a WebView2 bootstrapper and a universal macOS DMG. The Windows job checks installation and processor architecture.
+- See the [user guide](docs/guide.md) and [release notes](docs/release-notes.md).
+
 ## 0.9.4 — Personal Edition preview
 
 - Require an offline signed device licence in the desktop app. Earlier personal identity files require reissue. Backup export remains available before activation.
