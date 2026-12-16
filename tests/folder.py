@@ -59,7 +59,9 @@ with sync_playwright() as pw:
     inputs.nth(1).fill('Orbit')
     click('Save case')
     click('Settings')
+    click('OneDrive setup')
     page.get_by_text("Find the shared folder").wait_for()
+    click('Excel & SharePoint')
     click("Connect workbook")
     click('Compare workbook')
     page.get_by_label('Append 1 to Orbit').check()
@@ -107,6 +109,7 @@ with sync_playwright() as pw:
     click("Settings")
     click("Local update history")
     capture("history")
+    click("Excel & SharePoint")
     page.evaluate("window.raw[100]^=1")
     click("Test connection")
     page.get_by_text("Updates paused.",exact=False).wait_for()
@@ -133,4 +136,15 @@ with sync_playwright() as pw:
     assert page.evaluate("localStorage.getItem('autoWorkbook')") is None
     assert page.evaluate("saved.rows[0].title")=="Saved only in CaseFlow"
     assert page.evaluate("saved.queue[Object.keys(saved.queue)[0]]")=="Pending"
+    click("Settings")
+    page.set_viewport_size(dict(width=900,height=620))
+    for label in ["About & licence","OneDrive setup","Local update history","Excel & SharePoint"]:
+        click(label)
+        assert page.locator(".settingTabs [aria-current=page]").inner_text()==label
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    page.evaluate("localStorage.writeIntent='{'")
+    click("Excel copy")
+    page.get_by_text("Unreadable workbook recovery record").wait_for()
+    click("Clear damaged record")
+    assert page.evaluate("localStorage.getItem('writeIntent')") is None
     browser.close()

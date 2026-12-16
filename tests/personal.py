@@ -28,6 +28,7 @@ with sync_playwright() as pw:
         if raw==b'{}':
             p.locator(".about [role=alert]").wait_for()
     p.get_by_text("Settings",exact=True).click()
+    p.get_by_text("About & licence",exact=True).click()
     p.get_by_text("Licensed to Test Operator").wait_for()
     p.close()
     p=b.new_page()

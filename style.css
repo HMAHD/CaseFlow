@@ -1022,17 +1022,149 @@ th[aria-sort] button {
     display: none;
   }
 }
-.connection {overflow-wrap:anywhere; margin-bottom:22px}
-.connection .facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:20px 0}
-.connection .facts div {padding:16px;background:#eef5fb;color:#405973;border-radius:9px;font-size:13px}
-.connection b {color:#183957}
-.connection .facts b {display:block;font-size:16px;margin-top:6px}
-.connection .controls {display:flex;flex-wrap:wrap;gap:8px}
-.connection details {border-top:1px solid #dae3ed;padding:15px 0}
-.connection summary {cursor:pointer;font-weight:600}
-.connection p {line-height:1.55}
-aside button.linkState {margin-top:auto;color:#dae9f9;font-size:13px;padding:12px 6px}
-.linkState i {width:9px;height:9px;border-radius:50%;background:#a5b7ca;flex-shrink:0}
-.linkState i.good {background:#58ddb7}
-.linkState i.check {background:#ffca72}
-aside .linkState + footer {margin-top:0;padding-top:0}
+.connection {
+  overflow-wrap: anywhere;
+  margin-bottom: 22px;
+}
+.connection .facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 12px;
+  margin: 20px 0;
+}
+.connection .facts div {
+  padding: 16px;
+  background: #eef5fb;
+  color: #405973;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.connection b {
+  color: #183957;
+}
+.connection .facts b {
+  display: block;
+  font-size: 16px;
+  margin-top: 6px;
+}
+.connection .controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.connection details {
+  border-top: 1px solid #dae3ed;
+  padding: 15px 0;
+}
+.connection summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.connection p {
+  line-height: 1.55;
+}
+aside button.linkState {
+  margin-top: auto;
+  color: #dae9f9;
+  font-size: 13px;
+  padding: 12px 6px;
+}
+.linkState i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #a5b7ca;
+  flex-shrink: 0;
+}
+.linkState i.good {
+  background: #58ddb7;
+}
+.linkState i.check {
+  background: #ffca72;
+}
+aside .linkState + footer {
+  margin-top: 0;
+  padding-top: 0;
+}
+@media screen {
+  aside {
+    overflow-y: auto;
+  }
+  .settingTabs,
+  .stepTrack,
+  .helpRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .settingTabs {
+    margin: 18px 0 22px;
+    border-bottom: 1px solid #d9e3ed;
+    gap: 4px;
+  }
+  .settingTabs button,
+  .stepTrack button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    color: #405570;
+    background: transparent;
+    box-shadow: none;
+    margin: 0;
+    border: 0;
+    padding: 12px;
+    font-weight: 600;
+  }
+  .settingTabs button {
+    border-radius: 6px 6px 0 0;
+    border-bottom: 3px solid transparent;
+  }
+  .settingTabs button:hover,
+  .stepTrack button:hover {
+    background: #e4edf9;
+  }
+  .settingTabs [aria-current="page"] {
+    background: white;
+    border-color: #2165bf;
+    color: #1655a4;
+  }
+  .stepTrack button {
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #eef3f9;
+  }
+  .stepTrack [aria-current="step"] {
+    background: #1655a4;
+    color: white;
+  }
+  .stepBody,
+  .helpRow {
+    padding: 18px 20px;
+    margin: 20px 0;
+    background: #f1f6fb;
+    border-radius: 10px;
+    line-height: 1.6;
+  }
+  .helpRow {
+    justify-content: space-between;
+  }
+  .stepBody p {
+    margin: 0 0 6px;
+    max-width: 74ch;
+  }
+  .connection h2 {
+    font-size: 22px;
+    margin: 10px 0 20px;
+  }
+  .connection .controls button {
+    margin: 0;
+  }
+  .connection [role="status"]:not(:empty) {
+    padding: 12px 14px;
+    border-left: 3px solid #3073bd;
+    background: #f0f6fe;
+  }
+}

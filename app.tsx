@@ -221,16 +221,17 @@ function App({
     [edit, e] = useState<Ticket | null>(null),
     [archive, a] = useState<Report | null>(null);
 
+  const [workingExcel, excelBusy] = useState(false);
   const saving = React.useRef(false);
   React.useEffect(() => {
     function warnDuringSave(event: BeforeUnloadEvent) {
-      if (!saving.current) return;
+      if (!saving.current && !workingExcel) return;
       event.preventDefault();
       event.returnValue = true;
     }
     window.addEventListener("beforeunload", warnDuringSave);
     return () => window.removeEventListener("beforeunload", warnDuringSave);
-  }, []);
+  }, [workingExcel]);
   const baseline = React.useRef<Ticket | null>(null);
   function openEditor(ticket: Ticket) {
     baseline.current = ticket;
@@ -282,7 +283,15 @@ function App({
       lock(false);
     }
   }
-  function go(i: number, status = "") {
+  const [initialTab, setInitialTab] = useState(0);
+  const [visit, revisit] = React.useReducer((n) => n + 1, 0);
+
+  function go(i: number, status = "", tab = 0) {
+    if (saving.current || workingExcel) return;
+    if (i === 9) revisit();
+    setInitialTab(tab);
+    window.scrollTo(0, 0);
+
     choose("");
     prioritize("");
     turn(0);
@@ -503,6 +512,7 @@ function App({
         {pages.map((name, i) => (
           <button
             key={name}
+            disabled={workingExcel || busy}
             aria-label={name}
             aria-current={page === i ? "page" : undefined}
             title={
@@ -660,7 +670,7 @@ function App({
                 <h2>Set up your workbook</h2>Start with OneDrive and a practice
                 copy.
               </div>
-              <button onClick={() => go(9)}>
+              <button onClick={() => go(9, "", 1)}>
                 Set up Excel &amp; SharePoint
               </button>
             </section>
@@ -669,17 +679,18 @@ function App({
           <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
         {page === 9 ? (
-          <>
-            <Connections
-              data={data}
-              pending={pending}
-              go={go}
-              refresh={refresh}
-            />
-            <About device={device} />
-          </>
+          <Connections
+            key={visit}
+            initialTab={initialTab}
+            device={device}
+            data={data}
+            pending={pending}
+            go={go}
+            refresh={refresh}
+          />
         ) : page === 8 ? (
           <ExcelCopy
+            onBusy={excelBusy}
             refresh={refresh}
             data={data}
             persist={(value) =>
@@ -701,6 +712,7 @@ function App({
               }
               localStorage.removeItem("autoWorkbook");
               localStorage.removeItem("linkIssue");
+              localStorage.removeItem("setupStep");
               notice("");
               localStorage.removeItem("caseView");
               storeView(null);
