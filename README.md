@@ -1,0 +1,15 @@
+# CaseFlow 0.1 preview
+
+Use synthetic cases only. This prototype stores edits and snapshots in browser or WebView local storage. Clearing storage loses them. No authentication, licensing, SQLite, or Excel connection yet.
+
+Run `npm ci` and `npm run build` with Node 22. Open dist/index.html. For Windows install Rust stable MSVC, C++ build tools, Windows SDK and WebView2, then run `npm run desktop`. The Windows workflow builds an unsigned preview installer.
+
+Open a case to update it. Friday review uses local Saturday through Friday dates and the current status at snapshot time. Save a snapshot before printing. Reopening a case removes it from current completions. Draft notes are temporary.
+
+## SharePoint integration milestone
+
+Confirm whether the workbook is available via a OneDrive synced folder. Test against a separate approved copy. Map headers by sheet, verify unique keys and check formulas, formatting and row bounds after reopening. Queue edits in SQLite. Compare the last imported version before writing, stop on conflicts or locks and retain a recovery copy. Distinguish local Excel save from verified SharePoint upload. Never treat an unverified upload as synced.
+
+## Verify the browser preview
+
+After building, install Python Playwright with `python -m pip install playwright` and run `python -m playwright install chromium`. Run `python tests/preview.py` from the project root. Set CHROMIUM_PATH to use an existing Chromium installation. The test checks case editing, persistence after reload, PDF generation and archived snapshot isolation.
