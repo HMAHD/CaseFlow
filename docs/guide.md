@@ -1,13 +1,13 @@
-# CaseFlow 1.0.0 operator guide
+# CaseFlow 1.0.1 operator guide
 
 [Start](../README.md) · [Workbook updates](folder-sync.md) · [Activation and recovery](personal-edition.md)
 
 ## Install and activate
 
-1. Save a backup before upgrading. Download the matching installer from [Releases](https://github.com/HMAHD/CaseFlow/releases) after publication. Compare its SHA-256 checksum with SHA256SUMS.txt. Windows PowerShell can run `Get-FileHash -Algorithm SHA256 .\CaseFlow-1.0.0-Windows-x64-Setup.exe`.
+1. Save a backup before upgrading. Download the matching installer from [Releases](https://github.com/HMAHD/CaseFlow/releases) after publication. Compare its SHA-256 checksum with SHA256SUMS.txt. Windows PowerShell can run `Get-FileHash -Algorithm SHA256 .\CaseFlow-1.0.1-Windows-x64-Setup.exe`.
 2. On Windows x64 run Setup as your regular account. WebView2 may need internet access. On Mac open the universal DMG and drag CaseFlow into Applications. Windows is unsigned and macOS is ad hoc signed. Follow approved installation procedures if the OS blocks installation.
 3. Open CaseFlow. Give the issuer your device code and licensed name. Select **Licence file** and choose the signed device JSON. Verify your name and version under **Settings → About & licence**. An old portable identity file cannot activate a new installation.
-4. A new workspace starts empty. Review any legacy example warning before removing matched examples. Old archives are unchanged.
+4. A new workspace starts empty. On upgrade, unchanged built-in starter rows are removed from cases and Friday reports. Existing edited cases and imported rows are retained.
 
 ## Set up Excel & SharePoint
 

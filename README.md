@@ -4,7 +4,7 @@ Open **Shortcuts** for keyboard commands. Use Ctrl + K to find a case and Ctrl +
 
 Track support cases and change requests throughout the week, then turn Friday’s decisions into an archived report.
 
-**Version 1.0.0** · Windows x64 and universal macOS · React, TypeScript, Rust, Tauri and SQLite
+**Version 1.0.1** · Windows x64 and universal macOS · React, TypeScript, Rust, Tauri and SQLite
 
 [Releases](https://github.com/HMAHD/CaseFlow/releases) · [Operator guide](docs/guide.md) · [Activation](docs/personal-edition.md) · [Release notes](docs/release-notes.md) · [Build checks](https://github.com/HMAHD/CaseFlow/actions)
 
@@ -16,7 +16,7 @@ Track support cases and change requests throughout the week, then turn Friday’
 
 On Windows go to **Settings → Excel & SharePoint** for the guided [OneDrive setup and verification steps](docs/folder-sync.md). Test connection compares the local file. Confirm delivery in SharePoint before the meeting.
 
-1. When 1.0.0 is published, choose **CaseFlow-1.0.0-Windows-x64-Setup.exe** or **CaseFlow-1.0.0-macOS-universal.dmg**. Confirm the version and checksums. A source archive cannot install the application.
+1. Choose **CaseFlow-1.0.1-Windows-x64-Setup.exe** or **CaseFlow-1.0.1-macOS-universal.dmg**. Confirm the version and checksums. A source archive cannot install the application.
 2. Export your existing workspace before upgrading. Use the same computer and operating-system account. Obtain a signed device licence from the issuer.
 3. Start with a disposable workbook. Review the sheet mappings, skipped rows and counts before committing an import.
 4. Try the complete Friday workflow. Save a snapshot and reopen it in Archive before sharing a report.

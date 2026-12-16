@@ -1,3 +1,4 @@
+import { upgradeWorkspace } from "./workspace-upgrade";
 import { pages, Page, Tab } from "./navigation";
 import { Keyboard } from "lucide-react";
 import { ShortcutHelp, useShortcuts } from "./shortcuts";
@@ -76,30 +77,15 @@ function day(delta = 0, base?: string) {
   ].join("-");
 }
 
-const sample = [
-  "Invoice export missing totals",
-  "Confirm payroll access",
-  "Order approval workflow",
-  "Update reporting currency",
-  "Review stock adjustment",
-  "Refresh billing template",
-  "Validate tax report",
-  "Customer portal login",
-  "Reconcile monthly statement",
-  "New branch setup",
-  "Check duplicate orders",
-  "Export ledger to CSV",
-].map((title, i) => ({
-  id: "CF-" + (101 + i),
-  title,
-  customer: ["Oak Studio", "Atlas Foods", "Northstar", "Bloom Co"][i % 4],
-  owner: ["Maya", "Alex", "Sam"][i % 3],
-  status: states[[1, 2, 0, 1, 3, 1, 0, 3, 2, 1, 3, 0][i]],
-  priority: i < 3 ? "High" : "Medium",
-  note: i === 1 ? "Awaiting customer approval" : "",
-  closed: [4, 7, 10].includes(i) ? day() : "",
-}));
-export type Ticket = (typeof sample)[number] & {
+export type Ticket = {
+  id: string;
+  title: string;
+  customer: string;
+  owner: string;
+  status: string;
+  priority: string;
+  note: string;
+  closed: string;
   due?: string;
   hours?: string;
   kind?: string;
@@ -304,17 +290,6 @@ function App({
     q("");
     a(null);
   }
-  const demos = data.rows.filter(
-    (t) =>
-      !t.history &&
-      !t.createdHere &&
-      !t.excelLink &&
-      sample.some((d) =>
-        Object.keys(d).every((k) =>
-          k === "closed" ? !!d.closed === !!t.closed : t[k] === d[k],
-        ),
-      ),
-  );
   const rows = archive?.rows || data.rows;
   const open = rows.filter(
     (x) => !["Completed", "Cancelled"].includes(x.status),
@@ -681,39 +656,6 @@ function App({
             <button onClick={() => go(3)}>Back to archive</button>
           ) : null}
         </header>
-        {!archive && demos.length > 0 && (
-          <section role="alert">
-            <h2>Review {demos.length} possible demo cases</h2>
-            <p>
-              These rows match the old example data and affect live totals.
-              Removing them leaves saved reports unchanged.
-            </p>
-            <details>
-              <summary>Check matched cases</summary>
-              {demos.map((t) => (
-                <p key={t.id}>
-                  {t.id} · {t.customer} · {t.title}
-                </p>
-              ))}
-            </details>
-            <button
-              disabled={busy}
-              onClick={() => {
-                if (
-                  confirm(
-                    "Remove only these matching demo rows from the live workspace?",
-                  )
-                )
-                  save({
-                    ...data,
-                    rows: data.rows.filter((t) => !demos.includes(t)),
-                  });
-              }}
-            >
-              Remove matched examples
-            </button>
-          </section>
-        )}
         {page === 0 && invoke && !data.rows.length && !linkInfo() && (
           <section className="picker">
             <div>
@@ -1612,7 +1554,41 @@ load()
           />
         </div>,
       );
-    } else root.render(<App initial={initial} device={device} />);
+    } else {
+      const clean = await upgradeWorkspace(initial, caseKey);
+      if (clean !== initial) {
+        // Persist through the normal revision check and desktop recovery history.
+        await persist(clean);
+        const retained = new Set([
+          ...clean.rows.map((t) => t.customer),
+          ...(clean.profiles ?? []).map((p) => p.name),
+        ]);
+        const removed = new Set(
+          initial.rows
+            .map((t: Ticket) => t.customer)
+            .filter((name: string) => !retained.has(name)),
+        );
+        try {
+          const recent = JSON.parse(
+            localStorage.getItem("recentCustomers") ?? "[]",
+          );
+          if (Array.isArray(recent))
+            localStorage.setItem(
+              "recentCustomers",
+              JSON.stringify(recent.filter((name) => !removed.has(name))),
+            );
+          const view = JSON.parse(localStorage.getItem("caseView") ?? "null");
+          if (view && removed.has(view.client))
+            localStorage.setItem(
+              "caseView",
+              JSON.stringify({ ...view, client: "" }),
+            );
+        } catch {
+          /* Preferences must not block the upgraded workspace. */
+        }
+      }
+      root.render(<App initial={clean} device={device} />);
+    }
   })
   .catch((err) =>
     root.render(<section>Could not open the workspace. {String(err)}</section>),

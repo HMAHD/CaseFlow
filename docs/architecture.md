@@ -1,4 +1,4 @@
-# CaseFlow 1.0.0 architecture
+# CaseFlow 1.0.1 architecture
 
 The desktop application bundles React and TypeScript with esbuild in Tauri 2. Rust handles licence verification, revision-checked SQLite writes, native file selection, backups and workbook replacement. The browser preview uses IndexedDB and separate browser preferences. Browser tests simulate desktop commands where needed.
 

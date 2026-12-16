@@ -1,4 +1,4 @@
-"""Exercise clean startup, legacy review, transitions, drafts and archive stability."""
+"""Exercise clean startup, empty reload, transitions, drafts and archive stability."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import os
@@ -20,20 +20,22 @@ with sync_playwright() as pw:
         })""")
     p.get_by_text("All caught up").wait_for()
     assert p.locator(".cards b").all_text_contents()==["0"]*7
-    p.evaluate("""localStorage.setItem("caseflow-preview-v1",JSON.stringify({reports:[],rows:[
-      {id:"CF-101",title:"Invoice export missing totals",customer:"Oak Studio",owner:"Maya",status:"In progress",priority:"High",note:"",closed:""},
-      {id:"X",title:"Customer issue",customer:"Orbit",owner:"",status:"Pending",priority:"Low",note:"",closed:""}
-    ]}))""")
     p.reload()
-    p.once("dialog",lambda d:d.accept())
-    click("Remove matched examples")
-    p.get_by_text("Remove matched examples").wait_for(state="hidden")
-    assert len(state()['rows'])==1
-    click("All cases")
-    click("X")
+    p.get_by_text("All caught up").wait_for()
+    assert p.locator(".cards b").all_text_contents()==["0"]*7
+    click("＋ New case")
+    fields=p.locator("dialog textarea, dialog input")
+    fields.first.fill("Customer issue")
+    fields.nth(1).fill("Orbit")
     click("Save case")
-    assert not state().get('queue')
-    click("X")
+    p.locator("dialog.editor").wait_for(state="detached")
+    before=state()
+    assert len(before["rows"])==1
+    click("All cases")
+    click("Customer issue")
+    click("Save case")
+    assert state()==before
+    click("Customer issue")
     p.locator("dialog textarea").first.fill("Do not discard")
     p.once("dialog",lambda d:d.dismiss())
     p.keyboard.press("Escape")
@@ -41,12 +43,12 @@ with sync_playwright() as pw:
     p.once("dialog",lambda d:d.accept())
     click('Cancel')
     for status in ['Completed','In progress','Completed']:
-        click("X")
+        click("Customer issue")
         p.locator("dialog select").nth(1).select_option(status)
         click("Save case")
         p.locator("dialog").wait_for(state='hidden')
     row=state()["rows"][0]
-    assert len(row['transitions'])==3 and row['transitions'][1]['previousClosed']==row['closed']
+    assert len(row['transitions'])==len(before['rows'][0].get('transitions',[]))+3 and row['transitions'][-2]['previousClosed']==row['closed']
     click("Friday review")
     p.locator("textarea").fill("Weekly draft")
     p.reload()
