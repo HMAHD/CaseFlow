@@ -47,7 +47,7 @@ fn save_workspace(app: tauri::AppHandle, revision: i64, payload: String) -> Resu
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook, folder::workbook_info, folder::update_local_workbook])
+        .invoke_handler(tauri::generate_handler![request_quote, load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook, folder::workbook_info, folder::update_local_workbook])
         .run(tauri::generate_context!())
         .expect("Unable to launch CaseFlow");
 }
@@ -200,4 +200,9 @@ fn export_never_overwrites_existing_file() {
     assert!(save_new_workbook(&path,b"replacement").is_err());
     assert_eq!(std::fs::read(&path).unwrap(),b"first");
     std::fs::remove_file(path).unwrap();
+}
+
+#[tauri::command]
+fn request_quote() -> Result<(), String> {
+    open::that("https://wa.me/94767378901?text=Please%20send%20a%20CaseFlow%20quotation%20for%20my%20organisation.").map_err(|e| e.to_string())
 }

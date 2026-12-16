@@ -56,7 +56,7 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert len(data["reports"])==1
     click("All cases")
     click("ID1")
-    p.locator("dialog input").first.fill("Edited after backup")
+    p.locator("dialog textarea, dialog input").first.fill("Edited after backup")
     click("Save case")
     click("Backup & restore")
     damaged=folder/"bad.json"

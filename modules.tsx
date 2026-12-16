@@ -766,6 +766,8 @@ export function Importer({ data, save, busy }: Props) {
       )}
       {draft && (
         <dialog
+          className="editor"
+          aria-labelledby="importTitle"
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
@@ -796,91 +798,108 @@ export function Importer({ data, save, busy }: Props) {
               msg(row.id + " added to Ready.");
             }}
           >
-            <h2>
-              {draft.sheet} · Row {draft.line}
-            </h2>
-            <p className="wide">
-              Excel priority · {entries[index].row.priority || "Blank"} · Excel
-              status · {draft.raw || "Blank"}{" "}
-              {error === "Duplicate ID for customer" &&
-                " · Only assign a new ID if this is a different case."}
-            </p>
-            {(
-              [
-                "id",
-                "customer",
-                "title",
-                "status",
-                "priority",
-                "hours",
-                ...dateFields.filter(
-                  (k) => k !== "closed" || draft.row.status === "Completed",
-                ),
-              ] as const
-            ).map((k) => {
-              const values =
-                k === "priority"
-                  ? priorities
-                  : k === "status"
-                    ? statuses
-                    : null;
-              const change = (ev) =>
-                edit({ ...draft, row: { ...draft.row, [k]: ev.target.value } });
-              return (
-                <label key={k} className={k === "title" ? "wide" : ""}>
-                  {
+            <div className="formTop">
+              <h2 id="importTitle">
+                {draft.sheet} · Row {draft.line}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close review"
+                title="Close without adding (Esc)"
+                onClick={() => edit(null)}
+              >
+                ×
+              </button>
+            </div>
+            <div className="fields">
+              <p className="wide">
+                Excel priority · {entries[index].row.priority || "Blank"} ·
+                Excel status · {draft.raw || "Blank"}{" "}
+                {error === "Duplicate ID for customer" &&
+                  " · Only assign a new ID if this is a different case."}
+              </p>
+              {(
+                [
+                  "id",
+                  "customer",
+                  "title",
+                  "status",
+                  "priority",
+                  "hours",
+                  ...dateFields.filter(
+                    (k) => k !== "closed" || draft.row.status === "Completed",
+                  ),
+                ] as const
+              ).map((k) => {
+                const values =
+                  k === "priority"
+                    ? priorities
+                    : k === "status"
+                      ? statuses
+                      : null;
+                const change = (ev) =>
+                  edit({
+                    ...draft,
+                    row: { ...draft.row, [k]: ev.target.value },
+                  });
+                return (
+                  <label key={k} className={k === "title" ? "wide" : ""}>
                     {
-                      id: "Case ID",
-                      customer: "Customer",
-                      title: "Description",
-                      status: "Status",
-                      priority: "Priority",
-                      hours: "Hours",
-                      opened: "Opened on",
-                      assigned: "Assigned on",
-                      advised: "Advised date",
-                      due: "Due date",
-                      closed: "Finished date",
-                    }[k]
-                  }
-                  {values ? (
-                    <select value={draft.row[k]} onChange={change}>
-                      <option value="">Choose…</option>
-                      {values.map((v) => (
-                        <option key={v}>{v}</option>
-                      ))}
-                    </select>
-                  ) : k === "title" ? (
-                    <textarea value={draft.row[k]} onChange={change} />
-                  ) : (
-                    <input
-                      placeholder={
-                        dateFields.includes(k) ? "YYYY-MM-DD" : undefined
-                      }
-                      value={draft.row[k] || ""}
-                      onChange={change}
-                    />
-                  )}
-                </label>
-              );
-            })}
-            <details>
-              <summary>Original Excel values</summary>
-              {Object.entries(draft.source).map(([k, v]) => (
-                <p key={k}>
-                  {k} — {v || "Blank"}
-                </p>
-              ))}
-            </details>
-            <span className="wide late" role="alert">
-              {error}
-            </span>
-            <button type="button" onClick={() => edit(null)}>
-              Cancel
-            </button>
-            <button disabled={!!error} className="primary">
-              Add to ready
-            </button>
+                      {
+                        id: "Case ID",
+                        customer: "Customer",
+                        title: "Description",
+                        status: "Status",
+                        priority: "Priority",
+                        hours: "Hours",
+                        opened: "Opened on",
+                        assigned: "Assigned on",
+                        advised: "Advised date",
+                        due: "Due date",
+                        closed: "Finished date",
+                      }[k]
+                    }
+                    {values ? (
+                      <select value={draft.row[k]} onChange={change}>
+                        <option value="">Choose…</option>
+                        {values.map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    ) : k === "title" ? (
+                      <textarea value={draft.row[k]} onChange={change} />
+                    ) : (
+                      <input
+                        placeholder={
+                          dateFields.includes(k) ? "YYYY-MM-DD" : undefined
+                        }
+                        value={draft.row[k] || ""}
+                        onChange={change}
+                      />
+                    )}
+                  </label>
+                );
+              })}
+              <details>
+                <summary>Original Excel values</summary>
+                {Object.entries(draft.source).map(([k, v]) => (
+                  <p key={k}>
+                    {k} — {v || "Blank"}
+                  </p>
+                ))}
+              </details>
+              <span className="wide late" role="alert">
+                {error}
+              </span>
+            </div>
+            <div className="formActions">
+              <button type="button" onClick={() => edit(null)}>
+                Cancel
+              </button>
+              <button disabled={!!error} className="primary">
+                Add to ready
+              </button>
+            </div>
           </form>
         </dialog>
       )}

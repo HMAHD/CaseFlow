@@ -43,7 +43,7 @@ with sync_playwright() as pw:
     def click(t):
         page.get_by_text(t,exact=True).first.click()
     click('＋ New case')
-    inputs=page.locator('dialog input')
+    inputs=page.locator('dialog textarea, dialog input')
     inputs.first.fill('New work')
     inputs.nth(1).fill('Orbit')
     click('Save case')

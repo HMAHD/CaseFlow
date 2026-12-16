@@ -66,9 +66,15 @@ fn replace(path:&Path,dir:&Path,original:&[u8],output:&[u8])->std::io::Result<St
     staged.write_all(output)?;
     staged.as_file().sync_all()?;
     if fs::read(staged.path())?!=output{return Err(fail("Staged workbook verification failed"))}
-    check_lock()?;
-    staged.persist(path).map_err(|e|e.error)?;
+    // Windows can deny replacement while our own destination handle is open,
+    // even with FILE_SHARE_DELETE. Close both handles before the rename.
+    let staged = staged.into_temp_path();
     drop(handle);
+    check_lock()?;
+    if fs::read(path)? != original {
+        return Err(fail("Workbook changed during staging. Compare again."));
+    }
+    staged.persist(path).map_err(|e|e.error)?;
     if fs::read(path).ok().as_deref()!=Some(output){
         return Err(fail(&format!("Replacement attempted, verify the file. Backup: {}",saved.display())))
     }
@@ -92,4 +98,7 @@ fn guards_and_recovery(){
     let backup=replace(&path,&dir,input,output).unwrap();
     assert_eq!(fs::read(backup).unwrap(),input);
     assert_eq!(fs::read(&path).unwrap(),output);
+    let second = replace(&path,&dir,output,input).unwrap();
+    assert_eq!(fs::read(second).unwrap(),output);
+    assert_eq!(fs::read(&path).unwrap(),input);
 }

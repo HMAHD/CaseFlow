@@ -1,3 +1,32 @@
+import { About } from "./about";
+import {
+  PanelsTopLeft,
+  Tickets,
+  CalendarCheck,
+  Archive,
+  Users,
+  GitPullRequest,
+  FileDown,
+  History,
+  FileUp,
+  Settings,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Layers,
+  X,
+} from "lucide-react";
+const icons = [
+  PanelsTopLeft,
+  Tickets,
+  CalendarCheck,
+  Archive,
+  Users,
+  GitPullRequest,
+  FileDown,
+  History,
+  FileUp,
+  Settings,
+];
 import { ExcelCopy } from "./excel-copy";
 import { Recovery } from "./recovery";
 import {
@@ -28,6 +57,7 @@ const pages = [
   "Excel import",
   "Backup & restore",
   "Excel copy",
+  "Settings",
 ];
 const key = "caseflow-preview-v1";
 const now = new Date();
@@ -202,38 +232,83 @@ function App({ initial }: { initial: Data }) {
   ).sort();
   let next = 101 + rows.length;
   while (rows.some((r) => r.id.toLowerCase() === "cf-" + next)) next++;
+  const [compact, toggle] = useState(
+    () => localStorage.getItem("compact") === "1",
+  );
+  const [expanded, expand] = useState(false);
+  const [recent, touch] = useState<string[]>([]);
+  function remember(c: string) {
+    touch((prev) => [c, ...prev.filter((v) => v !== c)].slice(0, 50));
+  }
+  const grouped = new Map<string, { count: number; date: string }>();
+  for (const x of open) {
+    const item = grouped.get(x.customer) ?? { count: 0, date: "" };
+    item.count++;
+    for (const date of [x.opened, x.assigned, x.advised])
+      if (date && date > item.date) item.date = date;
+    grouped.set(x.customer, item);
+  }
+  const rank = (c: string) =>
+    recent.includes(c) ? recent.indexOf(c) : Infinity;
+  const ordered = Array.from(grouped.keys()).sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      grouped.get(b)!.date.localeCompare(grouped.get(a)!.date) ||
+      a.localeCompare(b),
+  );
   const high = open.filter((x) => x.priority === "High").length;
   return (
     <>
-      <aside>
-        <strong>
-          <em>≡</em> CaseFlow
-        </strong>
-        <small>WORKSPACE</small>
+      <aside className={compact ? "rail" : ""}>
+        <div className="brand">
+          {!compact && (
+            <strong>
+              <Layers size={23} />
+              CaseFlow
+            </strong>
+          )}
+          <button
+            title={compact ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={compact ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!compact}
+            onClick={() => {
+              toggle(!compact);
+              localStorage.setItem("compact", compact ? "0" : "1");
+            }}
+          >
+            {compact ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </button>
+        </div>
         {pages.map((name, i) => (
           <button
             key={name}
+            aria-label={name}
+            aria-current={page === i ? "page" : undefined}
             title={
-              [
-                "View workload and urgent cases",
-                "Search cases and edit their details",
-                "Prepare meeting notes and save a weekly snapshot",
-                "Open or print a saved Friday review",
-                "Manage contact details and contract hours",
-                "Estimate work across ten activities",
-                "Scan all worksheets and correct flagged cases",
-                "Save a backup or recover an earlier workspace",
-                "Compare a workbook and save selected changes to a new copy",
-              ][i]
+              compact
+                ? name
+                : [
+                    "View workload and urgent cases",
+                    "Search cases and edit their details",
+                    "Prepare meeting notes and save a weekly snapshot",
+                    "Open or print a saved Friday review",
+                    "Manage contact details and contract hours",
+                    "Estimate work across ten activities",
+                    "Scan all worksheets and correct flagged cases",
+                    "Save a backup or recover an earlier workspace",
+                    "Compare a workbook and save selected changes to a new copy",
+                    "About CaseFlow and personal licensing",
+                  ][i]
             }
             className={page === i ? "active" : ""}
             onClick={() => go(i)}
           >
-            <span
-              aria-hidden="true"
-              data-icon={["◫", "☷", "▣", "▤", "◎", "⇄", "⇩", "↺", "⇧"][i]}
-            />
-            {name}
+            {React.createElement(icons[i], {
+              size: 19,
+              strokeWidth: 1.8,
+              "aria-hidden": true,
+            })}
+            {!compact && name}
             {i === 8 && pending > 0 ? <sup data-count={pending} /> : null}
           </button>
         ))}
@@ -289,7 +364,9 @@ function App({ initial }: { initial: Data }) {
         <div hidden={page !== 6}>
           <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
-        {page === 8 ? (
+        {page === 9 ? (
+          <About />
+        ) : page === 8 ? (
           <ExcelCopy
             data={data}
             persist={(value) =>
@@ -314,6 +391,7 @@ function App({ initial }: { initial: Data }) {
             busy={busy}
             show={(c) => {
               go(1);
+              remember(c);
               choose(c);
             }}
           />
@@ -362,29 +440,45 @@ function App({ initial }: { initial: Data }) {
               <div className="overview">
                 <section>
                   <h2>Open cases by customer</h2>
-                  {!open.length && "All caught up"}
-                  {Array.from(new Set(open.map((x) => x.customer))).map((c) => {
-                    let count = open.filter((x) => x.customer === c).length;
-                    return (
+                  {ordered.length > 5 && (
+                    <div className="listTools">
+                      Recent first · {ordered.length} customers
                       <button
-                        className="bar"
-                        title={"Show open cases for " + c}
-                        key={c}
-                        onClick={() => {
-                          go(1, "Open");
-                          choose(c);
-                        }}
+                        aria-expanded={expanded}
+                        onClick={() => expand(!expanded)}
                       >
-                        {c}
-                        <span>
-                          <div
-                            style={{ width: (100 * count) / open.length + "%" }}
-                          />
-                        </span>
-                        {count}
+                        {expanded ? "Show fewer" : "Show all " + ordered.length}
                       </button>
-                    );
-                  })}
+                    </div>
+                  )}
+                  <div className="bars">
+                    {!open.length && "All caught up"}
+                    {ordered.slice(0, expanded ? undefined : 5).map((c) => {
+                      const count = grouped.get(c)!.count;
+                      return (
+                        <button
+                          className="bar"
+                          title={"Show open cases for " + c}
+                          key={c}
+                          onClick={() => {
+                            go(1, "Open");
+                            remember(c);
+                            choose(c);
+                          }}
+                        >
+                          {c}
+                          <span>
+                            <div
+                              style={{
+                                width: (100 * count) / open.length + "%",
+                              }}
+                            />
+                          </span>
+                          {count}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </section>
                 <section className="brief">
                   <small>FRIDAY REVIEW · {friday}</small>
@@ -523,6 +617,7 @@ function App({ initial }: { initial: Data }) {
                       key={caseKey(x)}
                       onClick={() => {
                         if (!archive) {
+                          remember(x.customer);
                           original.current = x;
                           e(x);
                         }
@@ -532,7 +627,12 @@ function App({ initial }: { initial: Data }) {
                         <button disabled={!!archive}>{x.id}</button>
                       </td>
                       <td>
-                        {x.title}
+                        <span
+                          className={archive ? "caseTitle" : "caseTitle clip"}
+                          title={x.title}
+                        >
+                          {x.title}
+                        </span>
                         {x.estimate && (
                           <div>Estimated {total(x.estimate)} h</div>
                         )}
@@ -571,14 +671,20 @@ function App({ initial }: { initial: Data }) {
       </main>
       {edit && (
         <dialog
+          className="editor"
+          aria-labelledby="caseHeading"
           ref={(el) => {
             if (el && !el.open) el.showModal();
           }}
-          onCancel={() => e(null)}
+          onCancel={(ev) => {
+            if (busy) ev.preventDefault();
+            else e(null);
+          }}
         >
           <form
             onSubmit={async (ev) => {
               ev.preventDefault();
+              if (!edit.title.trim()) return alert("Enter a case title.");
               const old = original.current;
               if (rows.some((x) => x !== old && caseKey(x) === caseKey(edit)))
                 return alert("That case ID already exists for this customer.");
@@ -622,146 +728,213 @@ function App({ initial }: { initial: Data }) {
                 }))
               )
                 return;
+              remember(item.customer);
               e(null);
             }}
           >
-            <h2>
-              {edit.title ? "Case details" : "New case"} · {edit.id}
-            </h2>
-            {(
-              [
-                "title",
-                "customer",
-                "owner",
-                "priority",
-                "status",
-                "due",
-                "hours",
-                "kind",
-                "unit",
-                "opened",
-                "openedBy",
-                "assigned",
-                "advised",
-                ...(edit.status === "Completed" ? ["closed" as const] : []),
-                "opportunity",
-                "action",
-                "comments",
-                "note",
-              ] as const
-            ).map((k) => (
-              <label key={k}>
-                {(
-                  {
-                    due: "Due date",
-                    hours: "Effort (hours)",
-                    note: "Next action",
-                    title: "Case title",
-                    kind: "Case type",
-                    unit: "Business unit",
-                    opened: "Opened on",
-                    openedBy: "Opened by",
-                    assigned: "Assigned on",
-                    advised: "Advised date",
-                    closed: "Finished date",
-                    opportunity: "Opportunity ID",
-                    action: "Corrective action",
-                  } as Record<string, string>
-                )[k] || k}
-                {["priority", "status"].includes(k) ? (
-                  <select
-                    value={edit[k] ?? ""}
-                    onChange={(ev) => e({ ...edit, [k]: ev.target.value })}
+            <div className="formTop">
+              <h2 id="caseHeading">
+                {original.current ? "Case details" : "New case"} · {edit.id}
+              </h2>
+              <button
+                type="button"
+                disabled={busy}
+                aria-label="Close case form"
+                title="Close without saving (Esc)"
+                onClick={() => e(null)}
+              >
+                <X size={19} />
+              </button>
+            </div>
+            <div className="fields">
+              <p className="wide guide">
+                Case title and customer are required. Use the customer’s Excel
+                sheet name for workbook updates.
+              </p>
+              {(
+                [
+                  "title",
+                  "customer",
+                  "owner",
+                  "priority",
+                  "status",
+                  "due",
+                  "hours",
+                  "kind",
+                  "unit",
+                  "opened",
+                  "openedBy",
+                  "assigned",
+                  "advised",
+                  ...(edit.status === "Completed" ? ["closed" as const] : []),
+                  "opportunity",
+                  "action",
+                  "comments",
+                  "note",
+                ] as const
+              ).map((k) => (
+                <React.Fragment key={k}>
+                  {k === "kind" && (
+                    <h3 className="wide">Classification & dates</h3>
+                  )}
+                  {k === "action" && (
+                    <h3 className="wide">Resolution & follow-up</h3>
+                  )}
+                  <label
+                    className={["title", "note"].includes(k) ? "wide" : ""}
                   >
-                    {(k === "status" ? states : ["High", "Medium", "Low"]).map(
-                      (s) => (
-                        <option key={s}>{s}</option>
-                      ),
+                    {(
+                      {
+                        due: "Due date",
+                        hours: "Effort (hours)",
+                        note: "Next action",
+                        title: "Case title",
+                        customer: "Customer",
+                        owner: "Owner",
+                        priority: "Priority",
+                        status: "Status",
+                        comments: "Comments",
+                        kind: "Case type",
+                        unit: "Business unit",
+                        opened: "Opened on",
+                        openedBy: "Opened by",
+                        assigned: "Assigned on",
+                        advised: "Advised date",
+                        closed: "Finished date",
+                        opportunity: "Opportunity ID",
+                        action: "Corrective action",
+                      } as Record<string, string>
+                    )[k] || k}
+                    {(["title", "action", "comments", "note"] as const).some(
+                      (field) => field === k,
+                    ) ? (
+                      <textarea
+                        required={k === "title"}
+                        rows={k === "title" ? 4 : 3}
+                        placeholder={
+                          {
+                            title:
+                              "Describe the issue and its impact. You can paste multiple lines from Excel.",
+                            action: "What was done to resolve the issue?",
+                            comments: "Add context or customer feedback",
+                            note: "Who should follow up, and by when?",
+                          }[k]
+                        }
+                        value={edit[k] ?? ""}
+                        onChange={(ev) => e({ ...edit, [k]: ev.target.value })}
+                      />
+                    ) : ["priority", "status"].includes(k) ? (
+                      <select
+                        value={edit[k] ?? ""}
+                        onChange={(ev) => e({ ...edit, [k]: ev.target.value })}
+                      >
+                        {(k === "status"
+                          ? states
+                          : ["High", "Medium", "Low"]
+                        ).map((s) => (
+                          <option key={s}>{s}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type={
+                          [
+                            "due",
+                            "opened",
+                            "assigned",
+                            "advised",
+                            "closed",
+                          ].includes(k)
+                            ? "date"
+                            : k === "hours"
+                              ? "number"
+                              : "text"
+                        }
+                        min={k === "hours" ? 0 : undefined}
+                        step="any"
+                        placeholder={
+                          (
+                            {
+                              customer: "Choose or enter a customer",
+                              owner: "Person responsible",
+                              hours: "e.g. 1.5",
+                            } as Record<string, string>
+                          )[k]
+                        }
+                        list={
+                          k === "kind"
+                            ? "types"
+                            : k === "customer" || k === "owner"
+                              ? k
+                              : undefined
+                        }
+                        required={["title", "customer"].includes(k)}
+                        pattern={
+                          ["title", "customer"].includes(k)
+                            ? ".*\\S.*"
+                            : undefined
+                        }
+                        value={edit[k] ?? ""}
+                        onChange={(ev) => e({ ...edit, [k]: ev.target.value })}
+                      />
                     )}
-                  </select>
-                ) : (
-                  <input
-                    type={
-                      [
-                        "due",
-                        "opened",
-                        "assigned",
-                        "advised",
-                        "closed",
-                      ].includes(k)
-                        ? "date"
-                        : k === "hours"
-                          ? "number"
-                          : "text"
-                    }
-                    min={k === "hours" ? 0 : undefined}
-                    step="any"
-                    list={
-                      k === "kind"
-                        ? "types"
-                        : k === "customer" || k === "owner"
-                          ? k
-                          : undefined
-                    }
-                    required={["title", "customer"].includes(k)}
-                    pattern={
-                      ["title", "customer"].includes(k) ? ".*\\S.*" : undefined
-                    }
-                    value={edit[k] ?? ""}
-                    onChange={(ev) => e({ ...edit, [k]: ev.target.value })}
-                  />
-                )}
-              </label>
-            ))}
-            {(["customer", "owner"] as const).map((field) => (
-              <datalist key={field} id={field}>
-                {(field === "customer"
-                  ? customers
-                  : Array.from(new Set(rows.map((r) => r[field])))
-                ).map((v) => (
-                  <option key={v} value={v} />
+                  </label>
+                </React.Fragment>
+              ))}
+              {(["customer", "owner"] as const).map((field) => (
+                <datalist key={field} id={field}>
+                  {(field === "customer"
+                    ? customers
+                    : Array.from(new Set(rows.map((r) => r[field])))
+                  ).map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
+              ))}
+              <datalist id="types">
+                {["Support", "Change Request", "Bug", "Enquiry"].map((k) => (
+                  <option key={k}>{k}</option>
                 ))}
               </datalist>
-            ))}
-            <datalist id="types">
-              {["Support", "Change Request", "Bug", "Enquiry"].map((k) => (
-                <option key={k}>{k}</option>
-              ))}
-            </datalist>
-            {/^(cr|change request)$/i.test(edit.kind || "") && (
-              <details open>
-                <summary>Estimated effort · {total(edit.estimate)} h</summary>
-                {steps.map((step, i) => (
-                  <label key={step}>
-                    {step}
-                    <input
-                      type="number"
-                      min="0"
-                      step="any"
-                      value={edit.estimate?.[i] || ""}
-                      onChange={(ev) => {
-                        const estimate = steps.map((_, j) =>
-                          i === j ? ev.target.value : edit.estimate?.[j] || "",
-                        );
-                        e({ ...edit, estimate });
-                      }}
-                    />
-                  </label>
+              {/^(cr|change request)$/i.test(edit.kind || "") && (
+                <details open>
+                  <summary>Estimated effort · {total(edit.estimate)} h</summary>
+                  {steps.map((step, i) => (
+                    <label key={step}>
+                      {step}
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={edit.estimate?.[i] || ""}
+                        onChange={(ev) => {
+                          const estimate = steps.map((_, j) =>
+                            i === j
+                              ? ev.target.value
+                              : edit.estimate?.[j] || "",
+                          );
+                          e({ ...edit, estimate });
+                        }}
+                      />
+                    </label>
+                  ))}
+                </details>
+              )}
+              <details>
+                <summary>Activity history</summary>
+                {edit.history?.map((h, i) => (
+                  <p key={i}>{h}</p>
                 ))}
               </details>
-            )}
-            <details>
-              <summary>Activity history</summary>
-              {edit.history?.map((h, i) => (
-                <p key={i}>{h}</p>
-              ))}
-            </details>
-            <button type="button" onClick={() => e(null)}>
-              Cancel
-            </button>{" "}
-            <button disabled={busy} className="primary">
-              Save case
-            </button>
+            </div>
+            <div className="formActions">
+              <button disabled={busy} type="button" onClick={() => e(null)}>
+                Cancel
+              </button>{" "}
+              <button disabled={busy} className="primary">
+                Save case
+              </button>
+            </div>
           </form>
         </dialog>
       )}

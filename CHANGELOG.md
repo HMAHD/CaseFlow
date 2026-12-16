@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0 — Proposed preview
+
+- Collapse the sidebar and review five recent customers or expand the full list without stretching Friday review. Session activity takes precedence over workbook dates.
+- Edit multiline case details and correct imports with the action buttons always visible.
+- Open Settings → About to verify a personal licence offline or request an organisation quotation through WhatsApp. The signed file identifies its holder on this installation. Preview access remains available and the file is portable. Keep it private and retain a separate copy for reinstalls.
+
 ## 0.8.0 — Proposed preview
 
 - Add an opt-in Windows update for a selected local XLSX in a OneDrive-synced library. Verify source bytes, preserve a recovery file and record the output digest.
