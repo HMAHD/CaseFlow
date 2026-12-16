@@ -462,6 +462,14 @@ export function ExcelCopy({
   data: Data;
   persist: (d: Data) => Promise<boolean>;
 }) {
+  const [intent, changeIntent] = useState(() =>
+    localStorage.getItem("writeIntent"),
+  );
+  function journal(value: string) {
+    if (value) localStorage.setItem("writeIntent", value);
+    else localStorage.removeItem("writeIntent");
+    changeIntent(value);
+  }
   const [target, choose] = useState(""),
     [windows, enable] = useState(false);
   const [adds, include] = useState<string[]>([]);
@@ -515,6 +523,8 @@ export function ExcelCopy({
   }
   async function save(update = false) {
     if (!plan) return;
+    if (update && localStorage.getItem("writeIntent"))
+      throw Error("Verify the previous local write first.");
     const keys = new Set(groups.flatMap((g) => g.tickets.map(caseKey)));
     for (const x of queue) {
       const edits = changes.filter(
@@ -555,10 +565,13 @@ export function ExcelCopy({
           const rows = data.rows.map((t) =>
             refreshed(t, verified, selected, groups),
           );
+          const marker = { target, hash, source: await digest(plan.bytes) };
+          journal(JSON.stringify(marker));
           const backup = await invoke(
             "update_local_workbook",
             packetFor(target, packet),
           );
+          journal(JSON.stringify({ ...marker, backup }));
           const queue = { ...data.queue };
           for (const k of keys) queue[k] = "Local write · cloud unverified";
           set(null);
@@ -574,6 +587,7 @@ export function ExcelCopy({
               name: target,
             },
           });
+          if (ok) journal("");
           msg(
             "Local workbook updated. SharePoint delivery unverified. Backup: " +
               backup +
@@ -615,6 +629,53 @@ export function ExcelCopy({
   }
   return (
     <section className="importer">
+      {intent && (
+        <div role="alert">
+          <h2>Verify your previous Excel update</h2>
+          <p>
+            Check the original local workbook before retrying. A write may have
+            finished without updating the workspace.
+          </p>
+          <p className="value">{JSON.parse(intent).target}</p>
+          {JSON.parse(intent).backup && (
+            <p>Backup · {JSON.parse(intent).backup}</p>
+          )}
+          <button
+            disabled={!!progress}
+            onClick={() =>
+              run(async () => {
+                const pending = JSON.parse(intent);
+                const raw = await desktop("pick_workbook");
+                if (!raw) return;
+                const [path] = await desktop("workbook_info");
+                if (path !== pending.target)
+                  throw Error("Choose the same workbook.");
+                const current = await digest(new Uint8Array(raw));
+                const explanation =
+                  current === pending.source
+                    ? "Source unchanged."
+                    : current === pending.hash
+                      ? "Written file verified."
+                      : "Workbook has other changes. Inspect it in Excel.";
+                if (
+                  confirm(
+                    explanation + " Clear this warning and compare again?",
+                  )
+                ) {
+                  journal("");
+                  set(null);
+                  msg(
+                    explanation +
+                      " Compare again before applying further changes.",
+                  );
+                }
+              })
+            }
+          >
+            Verify previous write
+          </button>
+        </div>
+      )}
       <details>
         <summary>Export queue · {queue.length} cases</summary>
         <p>Local saves do not confirm delivery to SharePoint.</p>

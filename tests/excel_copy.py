@@ -70,7 +70,20 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert copy['Alpha']['C2'].value=='Low'
     assert copy['Summary']['A1'].value=='=SUM(Alpha!F2:F3)'
     # Older records have no trustworthy baseline. No change may be preselected.
-    p.evaluate("""()=>{const key='caseflow-preview-v1',data=JSON.parse(localStorage[key]);for(const t of data.rows)delete t.excelLink;localStorage[key]=JSON.stringify(data)}""")
+    p.evaluate("""()=>new Promise((resolve,reject)=>{
+        const req=indexedDB.open("caseflow-local")
+        req.onsuccess=()=>{
+            const tx=req.result.transaction("records","readwrite"),store=tx.objectStore("records")
+            const get=store.get("workspace")
+            get.onsuccess=()=>{
+                const data=JSON.parse(get.result)
+                for(const t of data.rows)delete t.excelLink
+                store.put(JSON.stringify(data),"workspace")
+            }
+            tx.oncomplete=()=>resolve(true)
+            tx.onabort=()=>reject(tx.error)
+        }
+    })""")
     p.reload()
     click("Excel copy")
     p.locator('input[type=file]:visible').set_input_files(source)

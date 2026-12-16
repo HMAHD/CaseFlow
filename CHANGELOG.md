@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.1 — Integrity preview
+
+- Start empty and review matching legacy examples before removal. Review existing reports separately.
+- Preserve transition dates, flag historical completions without a known date and freeze the report cutoff. Print a one-page summary by default.
+- Recover unfinished imports and meeting notes locally. Browser saves now use IndexedDB. Retain a separate workspace backup.
+- Check interrupted local Excel writes before retrying. Close Windows file handles before committing a replacement.
+- See [release checks](docs/release-checks.md) for outstanding work.
+
 ## 0.9.0 — Proposed preview
 
 - Collapse the sidebar and review five recent customers or expand the full list without stretching Friday review. Session activity takes precedence over workbook dates.
