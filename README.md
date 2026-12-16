@@ -10,6 +10,10 @@ Track support cases and change requests throughout the week, then turn Friday’
 
 ## Start here
 
+**[CaseFlow-1.0.0-User-Guide.pdf](docs/CaseFlow-1.0.0-User-Guide.pdf)** · Illustrated walkthrough with practice data.
+
+On Windows go to **Settings → Excel & SharePoint** for the guided [OneDrive setup and verification steps](docs/folder-sync.md). Test connection compares the local file. Confirm delivery in SharePoint before the meeting.
+
 1. When 1.0.0 is published, choose **CaseFlow-1.0.0-Windows-x64-Setup.exe** or **CaseFlow-1.0.0-macOS-universal.dmg**. Confirm the version and checksums. A source archive cannot install the application.
 2. Export your existing workspace before upgrading. Use the same computer and operating-system account. Obtain a signed device licence from the issuer.
 3. Start with a disposable workbook. Review the sheet mappings, skipped rows and counts before committing an import.

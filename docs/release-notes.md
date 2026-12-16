@@ -1,5 +1,9 @@
 # CaseFlow 1.0.0 · Personal Edition
 
+Use **Settings → OneDrive setup** for the six-step walkthrough. **Excel & SharePoint** tests the approved local file. Confirm cloud delivery in SharePoint. **Local update history** lists recent replacements and recovery paths. Find your licence under **About & licence**.
+
+[Illustrated practice guide](https://github.com/HMAHD/CaseFlow/blob/main/docs/CaseFlow-1.0.0-User-Guide.pdf)
+
 Windows users should download **CaseFlow-1.0.0-Windows-x64-Setup.exe**. Mac users should choose the universal DMG for Intel and Apple Silicon. Verify the download against SHA256SUMS.txt. The Windows installer is unsigned. The Mac application is ad hoc signed and has no Apple notarization. Follow your organisation’s software policy. The Windows WebView2 bootstrapper may need internet access.
 
 Export a backup before upgrading. Install under the same account. You need a signed device licence. Portable preview identity files require reissue. Activation is offline. Backup export remains available when locked.

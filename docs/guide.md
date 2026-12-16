@@ -6,8 +6,19 @@
 
 1. Save a backup before upgrading. Download the matching installer from [Releases](https://github.com/HMAHD/CaseFlow/releases) after publication. Compare its SHA-256 checksum with SHA256SUMS.txt. Windows PowerShell can run `Get-FileHash -Algorithm SHA256 .\CaseFlow-1.0.0-Windows-x64-Setup.exe`.
 2. On Windows x64 run Setup as your regular account. WebView2 may need internet access. On Mac open the universal DMG and drag CaseFlow into Applications. Windows is unsigned and macOS is ad hoc signed. Follow approved installation procedures if the OS blocks installation.
-3. Open CaseFlow. Give the issuer your device code and licensed name. Select **Licence file** and choose the signed device JSON. Verify your name and version under Settings. An old portable identity file cannot activate a new installation.
+3. Open CaseFlow. Give the issuer your device code and licensed name. Select **Licence file** and choose the signed device JSON. Verify your name and version under **Settings → About & licence**. An old portable identity file cannot activate a new installation.
 4. A new workspace starts empty. Review any legacy example warning before removing matched examples. Old archives are unchanged.
+
+## Set up Excel & SharePoint
+
+Choose **Set up Excel & SharePoint** after activation or open **Settings → Excel & SharePoint**. Follow the [OneDrive setup steps](folder-sync.md) and keep the [illustrated PDF](CaseFlow-1.0.0-User-Guide.pdf) handy. Sign in through OneDrive. Use the local synced path and verify the result in SharePoint.
+
+| Settings page | Use it to |
+|---|---|
+| Excel & SharePoint | Connect, test, open or disconnect the workbook |
+| OneDrive setup | Revisit any of the six Windows setup steps |
+| Local update history | Look up recent file replacements and backup paths |
+| About & licence | Check version, licensed name, device code and contact details |
 
 ## Read the dashboard
 
