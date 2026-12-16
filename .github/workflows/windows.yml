@@ -12,6 +12,8 @@ jobs:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
+      - run: npm run build
+      - run: cargo test --release --manifest-path src-tauri/Cargo.toml
       - run: npm run desktop
       - uses: actions/upload-artifact@v4
         with:

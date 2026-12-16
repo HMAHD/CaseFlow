@@ -2,7 +2,6 @@
   "productName": "CaseFlow",
   "version": "0.1.0",
   "identifier": "com.hmahd.caseflow",
-  "build": { "beforeBuildCommand": "npm run build", "frontendDist": "../dist" },
   "app": {
     "windows": [
       {
@@ -12,7 +11,20 @@
         "minWidth": 900,
         "minHeight": 620
       }
-    ]
+    ],
+    "withGlobalTauri": true
   },
-  "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/icon.ico"] }
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
 }
