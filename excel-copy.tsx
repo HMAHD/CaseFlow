@@ -480,19 +480,35 @@ function previousWrites(data: Data) {
       ].slice(0, 9)
     : [];
 }
+function markerOf(raw: string | null) {
+  if (!raw) return null;
+  try {
+    const m = JSON.parse(raw);
+    if (
+      typeof m?.target === "string" &&
+      typeof m.source === "string" &&
+      typeof m.hash === "string" &&
+      (m.backup === undefined || typeof m.backup === "string")
+    )
+      return m;
+  } catch {}
+  return null;
+}
 export function ExcelCopy({
+  onBusy,
   refresh,
   data,
   persist,
 }: {
   data: Data;
   refresh: () => void;
+  onBusy: (v: boolean) => void;
   persist: (d: Data) => Promise<boolean>;
 }) {
   const [linked, link] = useState(() => {
     try {
       const raw = localStorage.getItem("autoWorkbook");
-      return raw && JSON.parse(raw)?.target ? raw : null;
+      return raw && typeof JSON.parse(raw)?.target === "string" ? raw : null;
     } catch {
       return null;
     }
@@ -538,6 +554,7 @@ export function ExcelCopy({
     (c) => !filter || (c.blocked ? "Protected" : c.kind) === filter,
   );
   async function run(fn: () => Promise<void>) {
+    onBusy(true);
     stage("Working…");
     msg("");
     try {
@@ -546,6 +563,7 @@ export function ExcelCopy({
       msg(String(e));
     } finally {
       stage("");
+      onBusy(false);
     }
   }
   async function loadFile(file: File) {
@@ -677,7 +695,31 @@ export function ExcelCopy({
   }
   return (
     <section className="importer">
-      {intent && (
+      {intent && !markerOf(intent) && (
+        <div role="alert">
+          <h2>Unreadable workbook recovery record</h2>
+          <p>
+            Updates are blocked. Inspect the original workbook and local backups
+            before clearing this warning.
+          </p>
+          <button
+            onClick={() => {
+              if (
+                confirm(
+                  "Have you checked the original file and backup? Clear only the damaged record?",
+                )
+              ) {
+                disconnect();
+                journal("");
+                set(null);
+              }
+            }}
+          >
+            Clear damaged record
+          </button>
+        </div>
+      )}
+      {markerOf(intent) && (
         <div role="alert">
           <h2>Verify your previous Excel update</h2>
           <p>
@@ -710,6 +752,7 @@ export function ExcelCopy({
                     explanation + " Clear this warning and compare again?",
                   )
                 ) {
+                  disconnect();
                   journal("");
                   set(null);
                   msg(
@@ -1067,6 +1110,13 @@ export async function autoUpdate(
   packet.set(source, 4);
   packet.set(bytes, source.length + 4);
   const marker = { target, source: hash, hash: await digest(bytes) };
+  const active = JSON.parse(localStorage.getItem("autoWorkbook") || "null");
+  if (
+    active?.target !== target ||
+    active.hash !== hash ||
+    localStorage.writeIntent
+  )
+    throw Error("Workbook link changed. Compare again.");
   localStorage.setItem("writeIntent", JSON.stringify(marker));
   const backup = await desktop(
     "update_local_workbook",
@@ -1085,9 +1135,10 @@ export async function autoUpdate(
       time: new Date().toLocaleString(),
     },
   });
-  localStorage.setItem(
-    "autoWorkbook",
-    JSON.stringify({ target, hash: marker.hash }),
-  );
+  if (localStorage.getItem("autoWorkbook") === JSON.stringify(active))
+    localStorage.setItem(
+      "autoWorkbook",
+      JSON.stringify({ target, hash: marker.hash }),
+    );
   localStorage.removeItem("writeIntent");
 }

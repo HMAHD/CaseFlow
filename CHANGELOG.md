@@ -2,6 +2,8 @@
 
 ## 1.0.0 — Personal Edition
 
+- Split Settings into Excel & SharePoint, OneDrive setup, Local update history and About & licence. Check the linked file without writing and find the last ten local replacements.
+- Protect navigation during workbook operations and handle damaged write records. Run desktop checks on code PRs and explicit release builds.
 - Add optional automatic replacement on Windows for eligible edits to linked cases. A changed workbook or a protected, incomplete or conflicting edit pauses the connection for review. New cases require explicit approval. Local writes do not confirm cloud delivery.
 - Ship a versioned, current-user x64 Setup executable with a WebView2 bootstrapper and a universal macOS DMG. The Windows job checks installation and processor architecture.
 - See the [user guide](docs/guide.md) and [release notes](docs/release-notes.md).
