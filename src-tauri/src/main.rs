@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod folder;
 use rusqlite::{params, Connection};
 use tauri::Manager;
 
@@ -46,7 +47,7 @@ fn save_workspace(app: tauri::AppHandle, revision: i64, payload: String) -> Resu
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook])
+        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook, folder::workbook_info, folder::update_local_workbook])
         .run(tauri::generate_context!())
         .expect("Unable to launch CaseFlow");
 }

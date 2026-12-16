@@ -582,3 +582,10 @@ aside sup:after {
   padding: 1px 6px;
   margin-left: 6px;
 }
+.folder {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.folder summary {
+  color: #9b4c13;
+}

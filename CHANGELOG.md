@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 — Proposed preview
+
+- Add an opt-in Windows update for a selected local XLSX in a OneDrive-synced library. Verify source bytes, preserve a recovery file and record the output digest.
+- Check a separately downloaded workbook against the last local update. Cloud delivery remains unverified by the app.
+- Keep consecutive reserved case IDs intact when appending to supported sheets.
 ## 0.7.0 — Proposed preview
 
 - Opt in to appending new app-created cases on supported same-name customer sheets. Copy styles, translate simple row formulas and extend eligible local totals and filter ranges. Complex layouts and occupied rows require review.

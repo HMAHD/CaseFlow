@@ -400,9 +400,60 @@ async function generate(
         if (t[key] && saved.source[col] !== String(t[key]).trim())
           throw Error("Check appended " + key + " for " + t.id);
     }
-  return out;
+  return { bytes: out, verified: all };
 }
-
+async function digest(bytes: Uint8Array) {
+  return Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+    (v) => v.toString(16).padStart(2, "0"),
+  ).join("");
+}
+function packetFor(path: string, packet: Uint8Array) {
+  const name = new TextEncoder().encode(path);
+  const bytes = new Uint8Array(4 + name.length + packet.length);
+  new DataView(bytes.buffer).setUint32(0, name.length, true);
+  bytes.set(name, 4);
+  bytes.set(packet, 4 + name.length);
+  return bytes.buffer;
+}
+function refreshed(
+  t: Ticket,
+  verified: Entry[],
+  selected: Change[],
+  groups: Batch[],
+) {
+  const batch = groups.find((g) => g.tickets.includes(t));
+  const link: Link | undefined = t.excelLink
+    ? JSON.parse(t.excelLink)
+    : undefined;
+  const sheet = batch?.sheet || link?.sheet || t.customer;
+  const match = verified.find(
+    (e) => e.sheet === sheet && caseKey(e.row) === caseKey(t),
+  );
+  if (!match) return t;
+  const cols = batch?.columns || link?.columns || match.columns;
+  const edits = selected.filter(
+    (c) =>
+      c.sheet === sheet &&
+      c.id === t.id &&
+      c.addr.replace(/^[A-Z]+/, "") === String(match.line),
+  );
+  if (!batch && !edits.length) return t;
+  const raw = { ...link?.raw },
+    initial = { ...link?.initial };
+  for (const [key, col] of Object.entries(cols)) {
+    if (!batch && link && !edits.some((c) => c.field === key)) continue;
+    raw[key] = match.source[col];
+    initial[key] =
+      batch || edits.some((c) => c.field === key)
+        ? t[key] || ""
+        : match.row[key] || "";
+  }
+  return {
+    ...t,
+    excelLink: JSON.stringify({ sheet, columns: cols, initial, raw }),
+  };
+}
 const desktop = (window as any).__TAURI__?.core.invoke;
 export function ExcelCopy({
   data,
@@ -411,6 +462,8 @@ export function ExcelCopy({
   data: Data;
   persist: (d: Data) => Promise<boolean>;
 }) {
+  const [target, choose] = useState(""),
+    [windows, enable] = useState(false);
   const [adds, include] = useState<string[]>([]);
   const queue = data.rows.filter((x) => data.queue?.[caseKey(x)]);
   const log = async (keys: Set<string>, state: string) => {
@@ -440,7 +493,7 @@ export function ExcelCopy({
     try {
       await fn();
     } catch (e) {
-      msg("No copy saved. " + String(e));
+      msg(String(e));
     } finally {
       stage("");
     }
@@ -460,7 +513,7 @@ export function ExcelCopy({
       ),
     );
   }
-  async function save() {
+  async function save(update = false) {
     if (!plan) return;
     const keys = new Set(groups.flatMap((g) => g.tickets.map(caseKey)));
     for (const x of queue) {
@@ -475,8 +528,19 @@ export function ExcelCopy({
         keys.add(caseKey(x));
     }
     try {
-      stage("Building a separate copy…");
-      const bytes = await generate(plan, selected, groups, stage);
+      if (
+        update &&
+        !confirm(
+          "Replace the selected local workbook with " +
+            count +
+            " reviewed changes?\n" +
+            target +
+            "\n\nA local recovery copy will be saved. OneDrive may share these changes with everyone who has access. Close Excel first.",
+        )
+      )
+        return;
+      stage("Building and verifying changes…");
+      const { bytes, verified } = await generate(plan, selected, groups, stage);
       if (!equal(plan.bytes, new Uint8Array(await plan.file.arrayBuffer())))
         throw Error("File changed during export. Compare again.");
       stage("Saving verified workbook…");
@@ -486,6 +550,37 @@ export function ExcelCopy({
         new DataView(packet.buffer).setUint32(0, plan.bytes.length, true);
         packet.set(plan.bytes, 4);
         packet.set(bytes, 4 + plan.bytes.length);
+        if (update) {
+          const hash = await digest(bytes);
+          const rows = data.rows.map((t) =>
+            refreshed(t, verified, selected, groups),
+          );
+          const backup = await invoke(
+            "update_local_workbook",
+            packetFor(target, packet),
+          );
+          const queue = { ...data.queue };
+          for (const k of keys) queue[k] = "Local write · cloud unverified";
+          set(null);
+          include([]);
+          const ok = await persist({
+            ...data,
+            rows,
+            queue,
+            receipt: {
+              hash,
+              backup,
+              time: new Date().toLocaleString(),
+              name: target,
+            },
+          });
+          msg(
+            "Local workbook updated. SharePoint delivery unverified. Backup: " +
+              backup +
+              (ok ? "" : " · Workspace changed. Reload and compare again."),
+          );
+          return;
+        }
         if (!(await invoke("export_workbook", packet.buffer))) {
           msg("Save cancelled.");
           return;
@@ -522,13 +617,43 @@ export function ExcelCopy({
     <section className="importer">
       <details>
         <summary>Export queue · {queue.length} cases</summary>
-        <p>Saved copy means local export only. SharePoint is disconnected.</p>
+        <p>Local saves do not confirm delivery to SharePoint.</p>
         {queue.map((t) => (
           <p key={caseKey(t)}>
             {t.id} · {t.customer} · {data.queue![caseKey(t)]}
           </p>
         ))}
       </details>
+      {data.receipt && (
+        <details>
+          <summary>Last local update · {data.receipt.time}</summary>
+          <p>{data.receipt.name}</p>
+          <p>Recovery file · {data.receipt.backup}</p>
+          <p>
+            Download a fresh copy from SharePoint and compare the file contents
+            here. A match checks this file only.
+          </p>
+          <input
+            aria-label="Check downloaded copy"
+            type="file"
+            accept=".xlsx"
+            disabled={!!progress}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file)
+                run(async () => {
+                  msg(
+                    (await digest(new Uint8Array(await file.arrayBuffer()))) ===
+                      data.receipt!.hash
+                      ? "File matches the last local update."
+                      : "File differs. Check the SharePoint version and any later edits.",
+                  );
+                });
+            }}
+          />
+        </details>
+      )}
       <div className="picker">
         <div>
           <h2>{plan?.file.name || "Compare with Excel"}</h2>
@@ -544,8 +669,13 @@ export function ExcelCopy({
             onClick={() =>
               run(async () => {
                 const raw = await desktop("pick_workbook");
-                if (raw.byteLength)
-                  await loadFile(new File([raw], "Selected workbook"));
+                if (raw.byteLength) {
+                  set(null);
+                  const [path, canUpdate] = await desktop("workbook_info");
+                  choose(path);
+                  enable(canUpdate);
+                  await loadFile(new File([raw], path.split(/[\\/]/).pop()));
+                }
               })
             }
           >
@@ -706,16 +836,33 @@ export function ExcelCopy({
           <div className="tools">
             <span>
               All selected fields across filters will be copied. New rows
-              require explicit selection. The original and SharePoint remain
+              require explicit selection. Save copy leaves the original
               unchanged.
             </span>
             <button
               className="primary"
               disabled={!count || !!progress}
-              onClick={() => run(save)}
+              onClick={() => run(() => save())}
             >
               Save copy · {count}
             </button>
+            {windows && (
+              <details className="folder">
+                <summary>Update selected file in place · Windows</summary>
+                <p>{target}</p>
+                <p>
+                  Use an approved test workbook in a synced SharePoint folder.
+                  Close Excel and wait for OneDrive to finish first. An
+                  unencrypted recovery file is stored in local app data.
+                </p>
+                <button
+                  disabled={!count || !!progress}
+                  onClick={() => run(() => save(true))}
+                >
+                  Update local workbook · {count}
+                </button>
+              </details>
+            )}
           </div>
         </>
       )}
