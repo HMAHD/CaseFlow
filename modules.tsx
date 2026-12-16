@@ -220,6 +220,11 @@ const mapFields = {
   comments: "Comments",
   unit: "Business unit",
   title: "Description",
+  kind: "Case type",
+  openedBy: "Opened by",
+  action: "Corrective action",
+  opportunity: "Opportunity ID",
+  note: "Next action",
 };
 export type Entry = {
   columns: Record<string, string>;
@@ -428,6 +433,22 @@ export function Importer({ data, save, busy }: Props) {
     return {};
   }, [source, data.rows, mappingSheet]);
 
+  const profileId = JSON.stringify([mappingSheet, Object.keys(source || {})]);
+  const savedMapping = data.mappings?.[profileId];
+  const [bulkValue, bulk] = useState("");
+  const [rawValue, rawChoice] = useState("");
+  const bulkField =
+    reason === "Unknown status"
+      ? "status"
+      : reason === "Check priority"
+        ? "priority"
+        : reason === "Check effort"
+          ? "hours"
+          : "";
+  React.useEffect(() => {
+    bulk("");
+    rawChoice("");
+  }, [reason, sheet, tab, query, file]);
   function applyMapping() {
     const fields = Object.entries(mapping).filter(([, v]) => v);
     if (!fields.length || !source) return;
@@ -496,6 +517,68 @@ export function Importer({ data, save, busy }: Props) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  const rawFor = (entry: Entry) =>
+    bulkField === "status" ? entry.raw : entry.row[bulkField] || "";
+  const chosen = shown.filter(
+    (g) => JSON.stringify(rawFor(g.entry)) === rawValue,
+  );
+  function correctBatch() {
+    if (!chosen.length || !bulkField || !bulkValue || !sheet) return;
+    if (
+      !confirm(
+        "Change " +
+          bulkField +
+          " from " +
+          (JSON.parse(rawValue) || "blank") +
+          " to " +
+          bulkValue +
+          " on " +
+          chosen.length +
+          " matching rows in " +
+          sheet +
+          "? This includes matching rows beyond this page. " +
+          (bulkField === "hours"
+            ? "Corrected hours can appear in the Excel comparison."
+            : "Original Excel labels will be preserved."),
+      )
+    )
+      return;
+    const affected = new Set(chosen.map((g) => g.i));
+    set(
+      entries.map((entry, i) =>
+        !affected.has(i)
+          ? entry
+          : {
+              ...entry,
+              // Classify imported labels without queuing replacements of workbook vocabulary.
+              initial:
+                bulkField === "hours"
+                  ? entry.initial
+                  : { ...entry.initial, [bulkField]: bulkValue },
+              row: {
+                ...entry.row,
+                [bulkField]: bulkValue,
+                history: [
+                  ...(entry.row.history || []),
+                  "Reviewed " +
+                    bulkField +
+                    " · " +
+                    (rawFor(entry) || "blank") +
+                    " → " +
+                    bulkValue,
+                ],
+              },
+            },
+      ),
+    );
+    msg(
+      "Rechecked " +
+        chosen.length +
+        " rows. Other issues may still need review.",
+    );
+    rawChoice("");
+    bulk("");
+  }
   const ids = new Set(data.rows.map((r) => caseKey(r)));
   ready.forEach(({ entry, i }) => {
     if (i !== index) ids.add(caseKey(entry.row));
@@ -639,6 +722,37 @@ export function Importer({ data, save, busy }: Props) {
                     Load previous mapping
                   </button>
                 )}
+                {savedMapping && (
+                  <button onClick={() => setMapping(savedMapping)}>
+                    Load saved sheet profile
+                  </button>
+                )}
+                <button
+                  disabled={busy || !Object.values(mapping).some(Boolean)}
+                  onClick={async () => {
+                    if (
+                      savedMapping &&
+                      !confirm(
+                        "Replace the saved mapping for this worksheet layout?",
+                      )
+                    )
+                      return;
+                    const overrides = Object.fromEntries(
+                      Object.entries(mapping).filter(([, v]) => v),
+                    );
+                    if (
+                      await save({
+                        ...data,
+                        mappings: { ...data.mappings, [profileId]: overrides },
+                      })
+                    )
+                      msg(
+                        "Sheet profile saved. Load it for the same sheet name and column layout.",
+                      );
+                  }}
+                >
+                  Save sheet profile
+                </button>
                 <div className="mapping">
                   {Object.entries(mapFields).map(([k, title]) => (
                     <label key={k}>
@@ -732,6 +846,66 @@ export function Importer({ data, save, busy }: Props) {
               </button>
             )}
           </div>
+          {tab === 1 && bulkField && (
+            <div className="caseTools">
+              {!sheet ? (
+                "Choose one worksheet to correct matching values together."
+              ) : (
+                <>
+                  <select
+                    aria-label="Original value"
+                    value={rawValue}
+                    onChange={(ev) => rawChoice(ev.target.value)}
+                  >
+                    <option value="">Original value</option>
+                    {Array.from(new Set(shown.map((g) => rawFor(g.entry)))).map(
+                      (v) => (
+                        <option key={v} value={JSON.stringify(v)}>
+                          {v || "Blank"}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                  {bulkField === "hours" ? (
+                    <input
+                      aria-label="Corrected hours"
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="Hours per case"
+                      value={bulkValue}
+                      onChange={(ev) => bulk(ev.target.value)}
+                    />
+                  ) : (
+                    <select
+                      aria-label="Corrected value"
+                      value={bulkValue}
+                      onChange={(ev) => bulk(ev.target.value)}
+                    >
+                      <option value="">Choose correction</option>
+                      {(bulkField === "priority" ? priorities : statuses).map(
+                        (v) => (
+                          <option key={v}>{v}</option>
+                        ),
+                      )}
+                    </select>
+                  )}
+                  <button
+                    disabled={
+                      busy ||
+                      !chosen.length ||
+                      !bulkValue ||
+                      (bulkField === "hours" &&
+                        !/^\d+(\.\d+)?$/.test(bulkValue))
+                    }
+                    onClick={correctBatch}
+                  >
+                    Correct {chosen.length} matching rows
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           <div className="scroll">
             <table>
               <thead>

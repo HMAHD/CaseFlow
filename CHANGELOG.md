@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2 — Workbook and case list preview
+
+- Save field overrides in workspace backups. Reload them for matching sheet names and column layouts, then apply and recheck.
+- In Review, pick a worksheet and an unknown status, priority or effort issue. Correct one matching original value at a time across filtered pages. Status and priority classifications keep original Excel labels. Check effort replacements in Excel copy.
+- Keep partially mapped edits pending when an edited field has no destination.
+- Sort All cases, filter priority, save a local view and browse 50 rows at a time. Overview initially shows eight attention items.
+
 ## 0.9.1 — Integrity preview
 
 - Start empty and review matching legacy examples before removal. Review existing reports separately.
