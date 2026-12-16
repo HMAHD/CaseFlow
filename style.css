@@ -541,3 +541,26 @@ aside {
   opacity: 0.5;
   cursor: default;
 }
+.mapping {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.mapping select {
+  width: 100%;
+}
+.c5 {
+  background: #727e91;
+}
+.c6 {
+  background: #bc5060;
+}
+.cards {
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+}
+@media print {
+  .cards {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
