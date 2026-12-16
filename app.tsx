@@ -132,6 +132,7 @@ type Report = {
 export type Data = {
   receipt?: { name: string; hash: string; backup: string; time: string };
   queue?: Record<string, string>;
+  mappings?: Record<string, Record<string, string>>;
   profiles?: Profile[];
   rows: Ticket[];
   reports: Report[];
@@ -242,6 +243,9 @@ function App({ initial }: { initial: Data }) {
   }
   function go(i: number, status = "") {
     choose("");
+    prioritize("");
+    turn(0);
+    showAll(false);
     p(i);
     f(status);
     q("");
@@ -268,10 +272,22 @@ function App({ initial }: { initial: Data }) {
     (s === "Open"
       ? !["Completed", "Cancelled"].includes(x.status)
       : x.status === s);
+  const [priority, prioritize] = useState("");
+  const [order, sort] = useState({ field: "", direction: 1 });
+  const [offsetPage, turn] = useState(0);
+  const [showAttention, showAll] = useState(false);
+  const [savedView, storeView] = useState(() =>
+    localStorage.getItem("caseView"),
+  );
+  React.useEffect(
+    () => turn(0),
+    [client, filter, search, priority, order, page],
+  );
   const visible = rows.filter(
     (x) =>
       (!client || client === x.customer) &&
       matches(x, filter) &&
+      (!priority || x.priority === priority) &&
       [
         x.id,
         x.title,
@@ -314,6 +330,31 @@ function App({ initial }: { initial: Data }) {
         : page === 0
           ? open.filter((x) => x.priority === "High" || overdue(x) || !x.owner)
           : visible;
+  const fields = ["id", "title", "customer", "owner", "priority", "status"];
+  if (page === 1 && order.field) {
+    const collator = new Intl.Collator(undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+    visible.sort(
+      (a, b) =>
+        order.direction *
+        (order.field === "priority"
+          ? ["High", "Medium", "Low"].indexOf(a.priority) -
+            ["High", "Medium", "Low"].indexOf(b.priority)
+          : collator.compare(a[order.field] || "", b[order.field] || "")),
+    );
+  }
+  const current = Math.min(
+    offsetPage,
+    Math.max(0, Math.ceil(list.length / 50) - 1),
+  );
+  const displayed =
+    page === 1
+      ? list.slice(current * 50, current * 50 + 50)
+      : page === 0 && !showAttention
+        ? list.slice(0, 8)
+        : list;
   const customers = Array.from(
     new Set([
       ...rows.map((x) => x.customer),
@@ -534,6 +575,8 @@ function App({ initial }: { initial: Data }) {
                   "Restored. Clear the old import review before importing.",
                 );
               }
+              localStorage.removeItem("caseView");
+              storeView(null);
               touch([]);
               localStorage.removeItem("recentCustomers");
               remount((x) => x + 1);
@@ -797,12 +840,86 @@ function App({ initial }: { initial: Data }) {
                       <option key={c}>{c}</option>
                     ))}
                   </select>{" "}
-                  <select value={filter} onChange={(ev) => f(ev.target.value)}>
+                  <select
+                    aria-label="Case status"
+                    value={filter}
+                    onChange={(ev) => f(ev.target.value)}
+                  >
                     <option value="">All statuses</option>
                     {["Open", ...states].map((s) => (
                       <option key={s}>{s}</option>
                     ))}
                   </select>
+                  <select
+                    aria-label="Case priority"
+                    value={priority}
+                    onChange={(ev) => prioritize(ev.target.value)}
+                  >
+                    <option value="">All priorities</option>
+                    {["High", "Medium", "Low"].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                  <div className="caseTools">
+                    <button
+                      onClick={() => {
+                        const v = JSON.stringify({
+                          client,
+                          filter,
+                          search,
+                          priority,
+                          order,
+                        });
+                        localStorage.setItem("caseView", v);
+                        storeView(v);
+                      }}
+                    >
+                      Save view
+                    </button>
+                    {savedView && (
+                      <button
+                        onClick={() => {
+                          const v = JSON.parse(savedView);
+                          choose(v.client);
+                          f(v.filter);
+                          q(v.search);
+                          prioritize(v.priority);
+                          sort(v.order);
+                        }}
+                      >
+                        Load saved view
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        go(1);
+                        sort({ field: "", direction: 1 });
+                      }}
+                    >
+                      Reset filters
+                    </button>
+                    {list.length > 50 && (
+                      <>
+                        <button
+                          disabled={!current}
+                          onClick={() => turn(current - 1)}
+                        >
+                          Previous
+                        </button>
+                        <span>
+                          {current * 50 + 1}–
+                          {Math.min((current + 1) * 50, list.length)} of{" "}
+                          {list.length}
+                        </span>
+                        <button
+                          disabled={(current + 1) * 50 >= list.length}
+                          onClick={() => turn(current + 1)}
+                        >
+                          Next
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </>
               )}
               <table>
@@ -815,13 +932,46 @@ function App({ initial }: { initial: Data }) {
                       "Owner",
                       "Priority",
                       "Status",
-                    ].map((s) => (
-                      <th key={s}>{s}</th>
+                    ].map((s, i) => (
+                      <th
+                        key={s}
+                        aria-sort={
+                          page === 1 && order.field === fields[i]
+                            ? order.direction === 1
+                              ? "ascending"
+                              : "descending"
+                            : undefined
+                        }
+                      >
+                        {page === 1 ? (
+                          <button
+                            title={"Sort by " + s}
+                            onClick={() =>
+                              sort({
+                                field: fields[i],
+                                direction:
+                                  order.field === fields[i]
+                                    ? -order.direction
+                                    : 1,
+                              })
+                            }
+                          >
+                            {s}{" "}
+                            {order.field === fields[i]
+                              ? order.direction === 1
+                                ? "↑"
+                                : "↓"
+                              : "↕"}
+                          </button>
+                        ) : (
+                          s
+                        )}
+                      </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {list.map((x) => (
+                  {displayed.map((x) => (
                     <tr
                       key={caseKey(x)}
                       onClick={() => {
@@ -870,6 +1020,13 @@ function App({ initial }: { initial: Data }) {
                   ))}
                 </tbody>
               </table>
+              {page === 0 && list.length > 8 && (
+                <button onClick={() => showAll(!showAttention)}>
+                  {showAttention
+                    ? "Show fewer cases"
+                    : "Show all " + list.length + " needing attention"}
+                </button>
+              )}
               {!list.length && <p>No matching cases.</p>}
               {page === 0 && (
                 <button onClick={() => go(1)}>View all cases →</button>

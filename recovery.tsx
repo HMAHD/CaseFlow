@@ -91,6 +91,11 @@ function checkRows(rows: any) {
 function validate(data: Data) {
   if (
     !data ||
+    (data.mappings !== undefined &&
+      (!data.mappings ||
+        Array.isArray(data.mappings) ||
+        typeof data.mappings !== "object" ||
+        !Object.values(data.mappings).every(dictionary))) ||
     (data.queue !== undefined && !dictionary(data.queue)) ||
     (data.receipt !== undefined &&
       (!data.receipt ||

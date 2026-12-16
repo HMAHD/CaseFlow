@@ -49,6 +49,7 @@ type Plan = {
   bytes: Uint8Array;
   changes: Change[];
   warnings: string[];
+  incomplete: Set<string>;
   matched: number;
   external: number;
 };
@@ -175,6 +176,7 @@ async function compare(
   if (!all.length) throw Error("No supported case sheets found.");
   const changes: Change[] = [],
     warnings = other.slice();
+  const incomplete = new Set<string>();
   let matched = 0,
     external = 0;
   const used = new Set<Entry>();
@@ -233,6 +235,7 @@ async function compare(
       const value = String(t[field] ?? "");
       const local = base && value !== (base.initial[field] || "");
       if (!col || !(col in e.source)) {
+        if (local) incomplete.add(caseKey(t));
         if (local)
           warnings.push(
             t.id + " · " + labels[field] + " — column missing or moved",
@@ -306,7 +309,16 @@ async function compare(
       } catch (err) {
         batch.blocked = String(err);
       }
-  return { additions, bytes, file, changes, warnings, matched, external };
+  return {
+    additions,
+    bytes,
+    file,
+    changes,
+    warnings,
+    matched,
+    external,
+    incomplete,
+  };
 }
 async function generate(
   plan: Plan,
@@ -534,7 +546,11 @@ export function ExcelCopy({
             (x.excelLink ? JSON.parse(x.excelLink).sheet : x.customer) &&
           c.kind !== "Excel only",
       );
-      if (edits.length && edits.every((c) => selected.includes(c)))
+      if (
+        !plan.incomplete.has(caseKey(x)) &&
+        edits.length &&
+        edits.every((c) => selected.includes(c))
+      )
         keys.add(caseKey(x));
     }
     try {

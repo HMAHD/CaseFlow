@@ -928,3 +928,25 @@ aside sup:after {
     margin-bottom: 10pt;
   }
 }
+.caseTools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+  color: #52647b;
+}
+.caseTools select {
+  max-width: 320px;
+}
+th button {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 4px 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+th[aria-sort] button {
+  color: #155dc0;
+}
