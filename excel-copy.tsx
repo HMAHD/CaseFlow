@@ -414,7 +414,7 @@ async function generate(
     }
   return { bytes: out, verified: all };
 }
-async function digest(bytes: Uint8Array) {
+export async function digest(bytes: Uint8Array) {
   return Array.from(
     new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
     (v) => v.toString(16).padStart(2, "0"),
@@ -468,17 +468,40 @@ function refreshed(
   };
 }
 const desktop = (window as any).__TAURI__?.core.invoke;
+function previousWrites(data: Data) {
+  return data.receipt
+    ? [
+        {
+          name: data.receipt.name,
+          time: data.receipt.time,
+          backup: data.receipt.backup,
+        },
+        ...(data.previousWrites || []),
+      ].slice(0, 9)
+    : [];
+}
 export function ExcelCopy({
+  refresh,
   data,
   persist,
 }: {
   data: Data;
+  refresh: () => void;
   persist: (d: Data) => Promise<boolean>;
 }) {
-  const [linked, link] = useState(() => localStorage.getItem("autoWorkbook"));
+  const [linked, link] = useState(() => {
+    try {
+      const raw = localStorage.getItem("autoWorkbook");
+      return raw && JSON.parse(raw)?.target ? raw : null;
+    } catch {
+      return null;
+    }
+  });
   function disconnect() {
     localStorage.removeItem("autoWorkbook");
+    localStorage.removeItem("linkIssue");
     link(null);
+    refresh();
   }
   const [intent, changeIntent] = useState(() =>
     localStorage.getItem("writeIntent"),
@@ -487,6 +510,7 @@ export function ExcelCopy({
     if (value) localStorage.setItem("writeIntent", value);
     else localStorage.removeItem("writeIntent");
     changeIntent(value);
+    refresh();
   }
   const [target, choose] = useState(""),
     [windows, enable] = useState(false);
@@ -603,6 +627,7 @@ export function ExcelCopy({
             ...data,
             rows,
             queue,
+            previousWrites: previousWrites(data),
             receipt: {
               hash,
               backup,
@@ -819,7 +844,9 @@ export function ExcelCopy({
                       hash: await digest(plan.bytes),
                     });
                     localStorage.setItem("autoWorkbook", value);
+                    localStorage.removeItem("linkIssue");
                     link(value);
+                    refresh();
                   })
                 }
               >
@@ -1050,6 +1077,7 @@ export async function autoUpdate(
     ...data,
     rows: data.rows.map((t) => (t === item ? updated : t)),
     queue: { ...data.queue, [caseKey(item)]: "Local write · cloud unverified" },
+    previousWrites: previousWrites(data),
     receipt: {
       backup,
       hash: marker.hash,

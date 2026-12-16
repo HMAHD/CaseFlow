@@ -1022,3 +1022,17 @@ th[aria-sort] button {
     display: none;
   }
 }
+.connection {overflow-wrap:anywhere; margin-bottom:22px}
+.connection .facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:20px 0}
+.connection .facts div {padding:16px;background:#eef5fb;color:#405973;border-radius:9px;font-size:13px}
+.connection b {color:#183957}
+.connection .facts b {display:block;font-size:16px;margin-top:6px}
+.connection .controls {display:flex;flex-wrap:wrap;gap:8px}
+.connection details {border-top:1px solid #dae3ed;padding:15px 0}
+.connection summary {cursor:pointer;font-weight:600}
+.connection p {line-height:1.55}
+aside button.linkState {margin-top:auto;color:#dae9f9;font-size:13px;padding:12px 6px}
+.linkState i {width:9px;height:9px;border-radius:50%;background:#a5b7ca;flex-shrink:0}
+.linkState i.good {background:#58ddb7}
+.linkState i.check {background:#ffca72}
+aside .linkState + footer {margin-top:0;padding-top:0}

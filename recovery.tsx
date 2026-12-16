@@ -98,6 +98,12 @@ function validate(data: Data) {
         typeof data.mappings !== "object" ||
         !Object.values(data.mappings).every(dictionary))) ||
     (data.queue !== undefined && !dictionary(data.queue)) ||
+    (data.previousWrites !== undefined &&
+      (!Array.isArray(data.previousWrites) ||
+        data.previousWrites.length > 9 ||
+        !data.previousWrites.every(
+          (r) => r && strings([r.name, r.time, r.backup]),
+        ))) ||
     (data.receipt !== undefined &&
       (!data.receipt ||
         !strings([

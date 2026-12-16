@@ -120,3 +120,19 @@ pub fn read_linked_workbook(app:tauri::AppHandle, target:String)->Result<tauri::
     *super::SOURCE.lock().map_err(|e|e.to_string())?=Some(path.to_owned());
     Ok(tauri::ipc::Response::new(raw))
 }
+
+#[tauri::command]
+pub fn open_linked_location(app: tauri::AppHandle, target: String, folder: bool) -> Result<(), String> {
+    super::licence::require(&app)?;
+    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let path = Path::new(&target);
+    if !cfg!(windows) || !path.is_absolute()
+        || !target.to_ascii_lowercase().ends_with(".xlsx")
+        || fs::read_to_string(dir.join("last-workbook.txt")).ok().as_deref() != Some(target.as_str())
+        || !fs::symlink_metadata(path).map_err(|e| e.to_string())?.is_file()
+    {
+        return Err("Compare the local workbook again.".into());
+    }
+    let location = if folder { path.parent().ok_or("Missing folder")? } else { path };
+    open::that(location).map_err(|e| e.to_string())
+}
