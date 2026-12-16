@@ -2,6 +2,7 @@
 
 ## 1.0.1 — Clean workspace
 
+- Friday review now offers View report, Excel, PNG, presentation and PDF controls before saving. Remove an action immediately and use Undo to bring it back. Save snapshot keeps a separate archived revision.
 - Remove the built-in case list and review banner. New desktop and browser workspaces start empty.
 - Remove exact unchanged starter records during upgrade and backup preview. Retain edited and imported cases, notes and actions. Discard outdated comparison counts affected by cleanup.
 

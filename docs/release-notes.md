@@ -2,6 +2,8 @@
 
 Upgrade under the same account after exporting a backup. This patch removes unchanged built-in starter rows from live cases, archived case lists and restored workspaces. It preserves edited records, meeting notes and actions. Excel files and previously exported backups are untouched.
 
+Friday review now offers View report, Excel, PNG, presentation and PDF controls before saving. Remove an action immediately and use Undo to bring it back. Save snapshot keeps a separate archived revision.
+
 Open **Shortcuts** for keyboard commands. Use Ctrl + K to find a case and Ctrl + S to save the open case (Command on Mac). Per-case Excel indicators show pending edits, separate copies and local writes. Verify cloud delivery in SharePoint.
 
 Use **Settings → OneDrive setup** for the six-step walkthrough. **Excel & SharePoint** tests the approved local file. Confirm cloud delivery in SharePoint. **Local update history** lists recent replacements and recovery paths. Find your licence under **About & licence**.

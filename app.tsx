@@ -388,6 +388,19 @@ function App({
       ? "Saving…"
       : connectionStatus(pending);
   const weekly = page === 2 || !!archive;
+  const previewing = !!archive && page === 2;
+  const draft = page === 2;
+  const report: Report = archive ?? {
+    actions,
+    previous,
+    reopened,
+    start,
+    date: friday,
+    asOf: today,
+    rows,
+    notes,
+    time: "",
+  };
   const done = rows.filter(
     (x) =>
       x.status === "Completed" &&
@@ -588,14 +601,15 @@ function App({
         </button>
         <footer>{invoke ? "SQLite · Personal" : "Browser · Preview"}</footer>
       </aside>
-      <main className={archive && !detail ? "summaryOnly" : ""}>
-        {archive && (
+      <main className={weekly && (!archive || !detail) ? "summaryOnly" : ""}>
+        {weekly && (
           <Executive
+            draft={draft}
             open={open}
             done={done.length}
             date={week}
-            asOf={archive.asOf || week}
-            notes={archive.notes}
+            asOf={report.asOf || week}
+            notes={report.notes}
             unknown={
               rows.filter((t) => t.status === "Completed" && !t.closed).length
             }
@@ -652,6 +666,8 @@ function App({
             >
               ＋ New case
             </button>
+          ) : previewing ? (
+            <button onClick={() => go(2)}>Back to draft</button>
           ) : archive ? (
             <button onClick={() => go(3)}>Back to archive</button>
           ) : null}
@@ -840,6 +856,65 @@ function App({
             )}
             {weekly && (
               <section>
+                <div className="reviewBar">
+                  <div>
+                    <h2>
+                      {previewing
+                        ? "Report preview"
+                        : archive
+                          ? "Saved report"
+                          : "Weekly report"}
+                    </h2>
+                    <p>
+                      {draft
+                        ? "Draft · Exports reflect this draft. Save snapshot to keep a revision in Archive."
+                        : "Saved " + report.time}
+                    </p>
+                  </div>
+                  {!archive && (
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() => {
+                        includeDetail(false);
+                        a(report);
+                        window.scrollTo(0, 0);
+                      }}
+                    >
+                      View report
+                    </button>
+                  )}
+                  <Exports
+                    key={archive ? "view" : "edit"}
+                    draft={draft}
+                    report={report}
+                    open={open}
+                    done={done}
+                  />
+                  <button
+                    title={
+                      archive
+                        ? "Print the summary or include details"
+                        : "Print summary. Use View report for full details."
+                    }
+                    onClick={() => window.print()}
+                  >
+                    Print / Save PDF
+                  </button>
+                  {archive && (
+                    <label className="printOption">
+                      <input
+                        type="checkbox"
+                        checked={detail}
+                        onChange={(ev) => includeDetail(ev.target.checked)}
+                      />
+                      Include full notes and weekly case list
+                    </label>
+                  )}
+                </div>
+                {previewing && (
+                  <h2 className="draftLabel">Draft · Not archived</h2>
+                )}
                 <h2>
                   {done.length} completed this week · {open.length} carried
                   forward
@@ -875,6 +950,7 @@ function App({
                   · {reopened ?? "Unknown"} recorded reopenings
                 </p>
                 <Actions
+                  key={archive ? "report" : actionKey}
                   items={actions}
                   rows={rows}
                   disabled={busy}
@@ -915,12 +991,7 @@ function App({
                           "Complete each action’s topic, decision, owner and follow-up date before saving.",
                         );
                       const r = {
-                        actions,
-                        previous,
-                        reopened,
-                        start,
-                        date: friday,
-                        asOf: day(),
+                        ...report,
                         rows: rows.map(
                           ({
                             excelLink,
@@ -930,7 +1001,6 @@ function App({
                             ...row
                           }) => row,
                         ),
-                        notes,
                         time: new Date().toLocaleString(),
                       };
                       if (
@@ -950,22 +1020,6 @@ function App({
                     Save snapshot
                   </button>
                 )}{" "}
-                {archive && (
-                  <>
-                    <Exports report={archive} open={open} done={done} />
-                    <label className="printOption">
-                      <input
-                        type="checkbox"
-                        checked={detail}
-                        onChange={(ev) => includeDetail(ev.target.checked)}
-                      />{" "}
-                      Include full notes and weekly case list
-                    </label>
-                    <button onClick={() => window.print()}>
-                      Print / Save PDF
-                    </button>
-                  </>
-                )}
               </section>
             )}
             <section>

@@ -1215,3 +1215,53 @@ aside .linkState ~ footer {
     display: none;
   }
 }
+.reviewBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 18px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid #dae4ef;
+}
+.reviewBar > div:first-child {
+  width: 100%;
+}
+.reviewBar h2,
+.reviewBar p,
+.reviewBar button,
+.reviewBar .reportTools,
+.undoAction button {
+  margin: 0;
+}
+.reviewBar p {
+  color: #486079;
+  margin-top: 5px;
+}
+.reviewBar .reportTools {
+  display: contents;
+}
+.reviewBar [role="status"]:empty {
+  display: none;
+}
+.removeAction {
+  color: #9d332f;
+  background: #fff4f3;
+  border: 1px solid #eed3cf;
+}
+.undoAction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #eff5fc;
+  padding: 10px 14px;
+  gap: 10px;
+  margin: 10px 0;
+  border-radius: 8px;
+}
+@media print {
+  .reviewBar,
+  .undoAction {
+    display: none !important;
+  }
+}

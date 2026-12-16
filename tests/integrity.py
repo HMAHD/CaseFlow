@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     click("Friday review")
     assert p.locator("textarea").input_value()=="Weekly draft"
     click("Save snapshot")
-    p.get_by_text("Print / Save PDF").wait_for()
+    p.get_by_text("Saved report").wait_for()
     p.emulate_media(media="print")
     assert p.locator(".executive").is_visible()
     assert not p.get_by_text("Back to archive").is_visible()

@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     click("Friday review")
     page.locator("textarea").fill("Review tomorrow")
     click("Save snapshot")
-    page.get_by_text("Print / Save PDF", exact=True).wait_for()
+    page.get_by_text("Saved report", exact=True).wait_for()
     assert page.pdf().startswith(b"%PDF")
     click("All cases")
     click("Invoice test")
@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     page.get_by_text("Changed",exact=True).wait_for()
     click("Archive")
     page.locator("section button").first.click()
-    page.get_by_text("Print / Save PDF", exact=True).wait_for()
+    page.get_by_text("Saved report", exact=True).wait_for()
     report = page.inner_text("body")
     assert "Invoice test" in report and "Changed" not in report
     assert "Review tomorrow" in report
