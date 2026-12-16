@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     p.once("dialog",lambda d:d.accept())
     click("Close case form")
     click("Settings")
-    assert "Version 0.9.3" in p.inner_text("main")
+    assert "Version 0.9.4" in p.inner_text("main")
     p.locator(".about input").set_input_files(dict(name="invalid.json",mimeType="application/json",buffer=b'{}'))
     p.locator(".about [role=alert]").wait_for()
     browser.close()

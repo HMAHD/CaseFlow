@@ -10,6 +10,7 @@ pub fn workbook_info() -> Result<(String,bool),String> {
 
 #[tauri::command]
 pub fn update_local_workbook(app:tauri::AppHandle,request:tauri::ipc::Request<'_>)->Result<String,String>{
+    super::licence::require(&app)?;
     if !cfg!(windows){return Err("Folder updates require Windows".into())}
     let bytes=match request.body(){
         tauri::ipc::InvokeBody::Raw(bytes)=>bytes.as_slice(),

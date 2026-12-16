@@ -27,11 +27,13 @@ Keep stable publication on hold until outstanding checks have been addressed. Us
 ## Meetings and management
 
 - [ ] Verify archived reports on both desktop platforms, including large fonts, long notes and multi-page detail. Keep undated historical completions separate.
-- [ ] Add weekly comparisons, structured decisions, owners, due dates, carry-forward, presentation and draft/final/revised workflow.
-- [ ] Add weekly Excel and dashboard image exports. Check summary numbers and rehearsal with the operator.
+- [x] Add weekly comparisons, structured decisions, owners, due dates, carry-forward, presentation and draft/final/revised workflow.
+- [x] Add weekly Excel and dashboard image exports and run a synthetic two-Friday rehearsal.
+- [ ] Check summary numbers and rehearse with the operator.
 
 ## Activation, privacy and distribution
 
-- [ ] CF-005 Device restrictions, maintainable private issuance, offline verification, replacement devices, restricted mode and continued recovery access. The current portable licence identifies the holder only.
+- [x] CF-005 Implement offline device licensing, private issuance, restricted startup, encrypted portable backups and recovery export. See [Personal Edition](personal-edition.md).
+- [ ] Test upgrade from the portable licence, device mismatch, account change, reissue and recovery on native Windows and macOS builds.
 - [ ] Review source distribution, approved local data handling, encrypted backups, retention, safe diagnostics and signed update policy.
 - [ ] Validate Windows signing, Apple notarization, installers, upgrade and removal behaviour. Confirm stable release metadata and onboarding documentation.

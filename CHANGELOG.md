@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.4 — Personal Edition preview
+
+- Require an offline signed device licence in the desktop app. Earlier personal identity files require reissue. Backup export remains available before activation.
+- Verify a local SQLite copy before upgrading older workspaces. Support optional AES-GCM protection of portable backups.
+- See [activation, recovery and reporting instructions](docs/personal-edition.md).
+
 ## 0.9.3 — Friday reporting
 
 - Assign meeting actions and dates. Save immutable revisions and carry open items into the next meeting. Compare open totals with the previous Friday and count recorded reopenings.

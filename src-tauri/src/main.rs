@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod folder;
+mod licence;
 use rusqlite::{params, Connection};
 use tauri::Manager;
 
@@ -7,12 +8,30 @@ fn database(app: &tauri::AppHandle) -> Result<Connection, String> {
     let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let db = Connection::open(dir.join("preview.sqlite")).map_err(|e| e.to_string())?;
-    init(&db)?;
+    let version:i64=db.query_row("PRAGMA user_version",[],|r|r.get(0)).map_err(|e|e.to_string())?;
+    if version>1 {return Err("This database requires a newer version of CaseFlow.".into())}
+    if version==0 {
+        let existing:bool=db.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace')",[],|r|r.get(0)).map_err(|e|e.to_string())?;
+        if existing {
+            let path=app.path().app_local_data_dir().map_err(|e|e.to_string())?;
+            let backup=tempfile::Builder::new().prefix("Before-094-").suffix(".sqlite").tempfile_in(path).map_err(|e|e.to_string())?;
+            let temp=backup.into_temp_path();
+            db.execute("VACUUM INTO ?1",[temp.to_string_lossy().into_owned()]).map_err(|e|format!("Could not back up before upgrade: {e}"))?;
+            let check=Connection::open_with_flags(&temp,rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e|e.to_string())?;
+            let result:String=check.query_row("PRAGMA quick_check",[],|r|r.get(0)).map_err(|e|e.to_string())?;
+            if result!="ok"{return Err("Upgrade backup failed verification".into())}
+            drop(check);
+            temp.keep().map_err(|e|e.to_string())?;
+        }
+        init(&db)?;
+    }
     Ok(db)
 }
 
 fn init(db: &Connection) -> Result<(), String> {
-    db.execute_batch("CREATE TABLE IF NOT EXISTS workspace(
+    db.execute_batch("BEGIN IMMEDIATE;
+        CREATE TABLE IF NOT EXISTS activation(id INTEGER PRIMARY KEY CHECK(id=1),token TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS workspace(
         id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL, payload TEXT);
         INSERT OR IGNORE INTO workspace VALUES(1,0,NULL);
         CREATE TABLE IF NOT EXISTS recovery(
@@ -22,7 +41,7 @@ fn init(db: &Connection) -> Result<(), String> {
             INSERT INTO recovery VALUES(OLD.revision,datetime('now'),OLD.payload);
             DELETE FROM recovery WHERE revision NOT IN
                 (SELECT revision FROM recovery ORDER BY revision DESC LIMIT 10);
-        END;").map_err(|e| e.to_string())
+        END; PRAGMA user_version=1; COMMIT;").map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -42,12 +61,13 @@ fn write(db: &Connection, revision: i64, payload: String) -> Result<(), String> 
 
 #[tauri::command]
 fn save_workspace(app: tauri::AppHandle, revision: i64, payload: String) -> Result<(), String> {
+    licence::require(&app)?;
     write(&database(&app)?, revision, payload)
 }
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![save_report, request_quote, load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook, folder::workbook_info, folder::update_local_workbook])
+        .invoke_handler(tauri::generate_handler![licence::licence_status, licence::activate, save_report, request_quote, load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook, folder::workbook_info, folder::update_local_workbook])
         .run(tauri::generate_context!())
         .expect("Unable to launch CaseFlow");
 }
@@ -138,7 +158,8 @@ async fn pick_workbook(app: tauri::AppHandle) -> Result<tauri::ipc::Response, St
 }
 
 #[tauri::command]
-async fn export_workbook(request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+async fn export_workbook(app:tauri::AppHandle,request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+    licence::require(&app)?;
     let packet = match request.body() {
         tauri::ipc::InvokeBody::Raw(bytes) if bytes.len() >= 4 => bytes.clone(),
         _ => return Err("Expected workbook data".into()),
@@ -208,7 +229,8 @@ fn request_quote() -> Result<(), String> {
 }
 
 #[tauri::command]
-async fn save_report(request: tauri::ipc::Request<'_>) -> Result<bool,String> {
+async fn save_report(app:tauri::AppHandle,request: tauri::ipc::Request<'_>) -> Result<bool,String> {
+    licence::require(&app)?;
     let bytes = match request.body() {
         tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
         _ => return Err("Missing report".into()),
@@ -221,4 +243,17 @@ async fn save_report(request: tauri::ipc::Request<'_>) -> Result<bool,String> {
         .save_file().await else {return Ok(false)};
     save_new_workbook(&file.path().with_extension(ext), &bytes)?;
     Ok(true)
+}
+
+#[test]
+fn activation_migration_retains_existing_workspace_and_history() {
+    let db=Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE workspace(id INTEGER PRIMARY KEY,revision INTEGER,payload TEXT);
+        INSERT INTO workspace VALUES(1,9,'existing');").unwrap();
+    init(&db).unwrap();
+    write(&db,9,"next".into()).unwrap();
+    let saved:String=db.query_row("SELECT payload FROM recovery WHERE revision=9",[],|r|r.get(0)).unwrap();
+    assert_eq!(saved,"existing");
+    let version:i64=db.query_row("PRAGMA user_version",[],|r|r.get(0)).unwrap();
+    assert_eq!(version,1);
 }

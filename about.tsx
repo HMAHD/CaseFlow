@@ -30,10 +30,11 @@ async function verify(raw: string) {
     throw Error();
   return name;
 }
-export function About() {
-  const [name, set] = useState(""),
+export function About({ device }: { device?: [string, string | null] }) {
+  const [name, set] = useState(device?.[1] || ""),
     [error, msg] = useState("");
   useEffect(() => {
+    if (device) return;
     const saved = localStorage.getItem(key);
     if (saved)
       verify(saved)
@@ -62,6 +63,24 @@ export function About() {
       <small>ABOUT</small>
       <h2>CaseFlow</h2>
       <p>Version {version}</p>
+      {device && (
+        <div>
+          {device[0] ? (
+            <label>
+              Device code
+              <input
+                readOnly
+                value={device[0]}
+                onFocus={(e) => e.target.select()}
+              />
+            </label>
+          ) : (
+            <p role="alert">
+              Device identity unavailable. Restart the app or export a backup.
+            </p>
+          )}
+        </div>
+      )}
       {name ? (
         <>
           <b>Personal Edition</b>
@@ -70,7 +89,11 @@ export function About() {
         </>
       ) : (
         <>
-          <p>Preview · Import your personal licence on this device.</p>
+          <p>
+            {device
+              ? "Send this device code to AIAPP.lk for activation. Import the signed device JSON here. Older portable licences require reissue. You can still export a workspace backup."
+              : "Browser preview · Portable licences identify the owner only."}
+          </p>
           <label>
             Licence file
             <input
@@ -82,8 +105,15 @@ export function About() {
                 if (!file) return;
                 try {
                   if (file.size > 4096) throw Error();
-                  const raw = await file.text(),
-                    owner = await verify(raw);
+                  const raw = await file.text();
+                  if (device) {
+                    await (window as any).__TAURI__.core.invoke("activate", {
+                      raw,
+                    });
+                    window.location.reload();
+                    return;
+                  }
+                  const owner = await verify(raw);
                   localStorage.setItem(key, raw);
                   set(owner);
                   msg("");
