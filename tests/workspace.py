@@ -23,7 +23,7 @@ with sync_playwright() as pw:
  click('Save profile')
  p.get_by_text('Recorded effort',exact=False).first.wait_for()
  click('Change requests');click('＋ New case')
- fields=p.locator('dialog input')
+ fields=p.locator('dialog textarea, dialog input')
  fields.nth(0).fill('Add billing export');fields.nth(1).fill('Test Co')
  p.locator('details input').first.fill('4.5')
  click('Save case');click('Estimated 4.5 h')
@@ -49,7 +49,7 @@ with sync_playwright() as pw:
  assert p.get_by_text('ZZ',exact=True).count()==1
  assert p.get_by_text('XX',exact=True).count()==2
  p.get_by_text('XX',exact=True).first.click()
- p.locator('dialog input').first.fill('Only one changed')
+ p.locator('dialog textarea, dialog input').first.fill('Only one changed')
  click('Save case')
  assert p.get_by_text('Only one changed',exact=False).count()==1
  assert p.get_by_text('Cross sheet duplicate',exact=False).count()==1

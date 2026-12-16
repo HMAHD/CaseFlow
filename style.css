@@ -390,7 +390,7 @@ summary {
 }
 .profile {
   margin: 24px 0;
-  max-width: 680px;
+  max-width: 100%;
 }
 aside {
   overflow: auto;
@@ -588,4 +588,264 @@ aside sup:after {
 }
 .folder summary {
   color: #9b4c13;
+}
+@media screen {
+  aside {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    position: fixed;
+    width: 222px;
+    padding: 16px 12px;
+    background: #13263e;
+  }
+  aside button {
+    flex: none;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin: 0;
+    padding: 11px 12px;
+    border-radius: 7px;
+    font-weight: 500;
+  }
+  aside button.active {
+    background: #264568;
+    box-shadow: inset 3px 0 #80baff;
+  }
+  aside button:nth-of-type(7),
+  aside button:nth-of-type(10) {
+    margin-top: 16px;
+  }
+  aside footer {
+    position: static;
+    display: block;
+    margin-top: auto;
+    padding: 18px 10px 0;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .brand strong {
+    display: flex;
+    font-size: 19px;
+  }
+  .brand strong svg {
+    color: #89bfff;
+  }
+  .brand button {
+    width: auto;
+    padding: 9px;
+  }
+  .brand button svg {
+    width: 19px;
+    height: 19px;
+  }
+  aside.rail {
+    width: 66px;
+    padding-inline: 9px;
+  }
+  .rail button {
+    justify-content: center;
+    position: relative;
+  }
+  .rail .brand {
+    justify-content: center;
+  }
+  .rail footer {
+    display: none;
+  }
+  .rail sup {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  aside + main {
+    margin-left: 222px;
+  }
+  .rail + main {
+    margin-left: 66px;
+  }
+  @media (max-width: 700px) {
+    aside:not(.rail) {
+      position: static;
+      width: auto;
+    }
+    aside:not(.rail) + main {
+      margin: 0;
+    }
+  }
+  .overview {
+    align-items: start;
+  }
+  .bars {
+    max-height: 52vh;
+    overflow: auto;
+    padding-right: 5px;
+  }
+  .listTools,
+  .formTop,
+  .formActions,
+  .about > div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .listTools,
+  .formTop {
+    justify-content: space-between;
+  }
+  .listTools,
+  .guide {
+    color: #516782;
+    font-size: 13px;
+  }
+  .listTools button {
+    color: #125ac2;
+    padding: 6px 10px;
+  }
+  .editor {
+    width: min(980px, 95vw);
+    padding: 0;
+    overflow: hidden;
+  }
+  .editor form {
+    display: flex;
+    flex-direction: column;
+    max-height: 90vh;
+    gap: 0;
+  }
+  .fields,
+  .profile {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px 20px;
+  }
+  .fields {
+    overflow: auto;
+    padding: 18px 26px;
+    overscroll-behavior: contain;
+  }
+  .fields label,
+  .profile label {
+    min-width: 0;
+    text-transform: none;
+    font-weight: 600;
+    grid-column: auto;
+  }
+  .fields label.wide {
+    grid-column: 1/-1;
+  }
+  .fields label > *,
+  .profile label > * {
+    margin: 6px 0 0;
+    min-width: 0;
+    font-weight: 400;
+  }
+  .fields textarea {
+    line-height: 1.5;
+    resize: vertical;
+    field-sizing: content;
+    max-height: 32vh;
+  }
+  .fields h3,
+  .fields p,
+  .formTop h2 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .fields h3 {
+    border-top: 1px solid #e1e8f1;
+    padding-top: 16px;
+    margin-top: 6px;
+    font-size: 16px;
+  }
+  .formTop,
+  .formActions {
+    flex: none;
+    padding: 14px 26px;
+  }
+  .formTop {
+    border-bottom: 1px solid #e1e8f1;
+  }
+  .formTop button {
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    padding: 8px 11px;
+  }
+  .formActions {
+    border-top: 1px solid #e1e8f1;
+    justify-content: flex-end;
+    background: #f7f9fc;
+  }
+  .profile button {
+    grid-column: 1/-1;
+    justify-self: start;
+  }
+  .about {
+    max-width: 660px;
+    line-height: 1.6;
+    padding: 30px;
+  }
+  .about h2 {
+    margin: 6px 0;
+    font-size: 26px;
+  }
+  .about > div {
+    border-block: 1px solid #dee6ef;
+    padding: 18px 0;
+    margin: 24px 0;
+  }
+  :focus-visible {
+    outline: 2px solid #4b95ef;
+    outline-offset: 2px;
+  }
+  @media (max-width: 840px) {
+    .fields,
+    .profile {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 540px) {
+    .fields,
+    .profile {
+      grid-template-columns: 1fr;
+    }
+  }
+}
+.caseTitle {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+@media print {
+  .caseTitle {
+    display: block;
+    overflow: visible;
+  }
+}
+.about b {
+  display: inline;
+  font-size: inherit;
+  margin: 0;
+}
+@media screen and (min-width: 1100px) {
+  .cards {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .cards button {
+    padding: 16px 9px;
+    font-size: 13px;
+  }
+}
+@media screen and (min-width: 750px) and (max-width: 1099px) {
+  .cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }

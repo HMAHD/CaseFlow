@@ -25,8 +25,8 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
         p.get_by_text(t,exact=True).first.click()
     for title in ['First','Second']:
         click('＋ New case')
-        p.locator('dialog input').first.fill(title)
-        p.locator('dialog input').nth(1).fill('Orbit')
+        p.locator('dialog textarea, dialog input').first.fill(title)
+        p.locator('dialog textarea, dialog input').nth(1).fill('Orbit')
         p.locator('dialog input[type=number]').first.fill('1.5')
         click('Save case')
     click('Excel copy')
