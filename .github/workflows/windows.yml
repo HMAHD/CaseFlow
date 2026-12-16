@@ -66,7 +66,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    runs-on: macos-15-intel
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -79,7 +79,8 @@ jobs:
       - name: Build universal macOS application
         run: |
           npx tauri icon src-tauri/icons/icon.png -o generated-icons
-          cp generated-icons/icon.icns src-tauri/icons/
+          cp generated-icons/icon.icns generated-icons/icon.png src-tauri/icons/
+          node -e "if (require('fs').readFileSync('src-tauri/icons/icon.png')[25] !== 6) throw Error('Expected RGBA icon')"
           npm run desktop -- --target universal-apple-darwin --bundles app
       - name: Verify both architectures and package DMG
         run: |
