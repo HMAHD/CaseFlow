@@ -22,6 +22,7 @@ with sync_playwright() as pw:
     page.add_init_script("""
     window.raw = Uint8Array.from(atob('"""+source+"""'), c=>c.charCodeAt(0))
     window.__TAURI__={core:{invoke:async(cmd,args)=>{
+        if(cmd==='licence_status')return ['test','Operator']
         if(cmd==='load_workspace')return [0,null]
         if(cmd==='save_workspace'){window.saved=JSON.parse(args.payload);return}
         if(cmd==='workbook_info')return ['/Team/Orbit.xlsx',true]

@@ -164,10 +164,16 @@ async function load() {
   ) ?? { rows: [], reports: [] };
   if (!Array.isArray(initial.rows) || !Array.isArray(initial.reports))
     throw Error("Invalid workspace");
-  if (invoke && !payload) await persist(initial);
+
   return initial;
 }
-function App({ initial }: { initial: Data }) {
+function App({
+  initial,
+  device,
+}: {
+  initial: Data;
+  device?: [string, string | null];
+}) {
   const [today, tick] = useState(day());
   React.useEffect(() => {
     const refresh = () => tick(day());
@@ -504,7 +510,7 @@ function App({ initial }: { initial: Data }) {
           </button>
         ))}
         <footer>
-          {invoke ? "SQLite" : "Browser"} · Preview
+          {invoke ? "SQLite · Personal" : "Browser · Preview"}
           <br />
           {data.receipt ? "Local update recorded" : "No cloud connection"}
         </footer>
@@ -607,7 +613,7 @@ function App({ initial }: { initial: Data }) {
           <Importer key={epoch} data={data} save={save} busy={busy} />
         </div>
         {page === 9 ? (
-          <About />
+          <About device={device} />
         ) : page === 8 ? (
           <ExcelCopy
             data={data}
@@ -1437,7 +1443,24 @@ function App({ initial }: { initial: Data }) {
 }
 const root = createRoot(document.getElementById("root")!);
 load()
-  .then((initial) => root.render(<App initial={initial} />))
+  .then(async (initial) => {
+    const device = invoke
+      ? await invoke("licence_status").catch(() => ["", null])
+      : undefined;
+    if (device && !device[1]) {
+      root.render(
+        <div className="activation">
+          <About device={device} />
+          <Recovery
+            locked
+            busy={false}
+            data={initial}
+            restore={async () => false}
+          />
+        </div>,
+      );
+    } else root.render(<App initial={initial} device={device} />);
+  })
   .catch((err) =>
     root.render(<section>Could not open the workspace. {String(err)}</section>),
   );

@@ -1,3 +1,4 @@
+import { protect, unlock } from "./protected";
 import React, { useState, useEffect } from "react";
 import type { Data } from "./app";
 import { caseKey } from "./modules";
@@ -142,17 +143,20 @@ export function Recovery({
   data,
   restore,
   busy,
+  locked = false,
 }: {
   data: Data;
   restore: (d: Data) => Promise<boolean>;
   busy: boolean;
+  locked?: boolean;
 }) {
+  const [password, passwordSet] = useState("");
   const [points, list] = useState<[number, string][]>([]),
     [preview, show] = useState<{ data: Data; label: string } | null>(null),
     [message, msg] = useState(""),
     [working, lock] = useState(false);
   function refresh() {
-    if (invoke)
+    if (invoke && !locked)
       invoke("list_recovery")
         .then(list)
         .catch((e) => msg(String(e)));
@@ -172,12 +176,15 @@ export function Recovery({
   }
   async function download() {
     const payload = JSON.stringify(validate(data));
-    const contents = JSON.stringify({
-      format,
-      created: new Date().toISOString(),
-      payload,
-      sha256: await checksum(payload),
-    });
+    const contents = await protect(
+      JSON.stringify({
+        format,
+        created: new Date().toISOString(),
+        payload,
+        sha256: await checksum(payload),
+      }),
+      password,
+    );
     if (invoke) {
       if (await invoke("export_backup", { payload: contents }))
         msg("Backup saved.");
@@ -192,7 +199,7 @@ export function Recovery({
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }
   async function inspect(file: File) {
-    const backup = JSON.parse(await file.text());
+    const backup = await unlock(await file.text(), password);
     if (
       backup.format !== format ||
       typeof backup.payload !== "string" ||
@@ -211,10 +218,27 @@ export function Recovery({
           {data.reports.length} Friday reviews
         </p>
         <p>
-          Keep the unencrypted JSON file in a private, approved location. It
-          includes saved notes and history. Drafts, pending imports and Excel
-          files are excluded.
+          Keep backups in a private, approved location. It includes saved notes
+          and history. Drafts, pending imports and Excel files are excluded.
         </p>
+        <label>
+          Backup password
+          <input
+            type="password"
+            disabled={disabled}
+            autoComplete="new-password"
+            value={password}
+            onChange={(ev) => passwordSet(ev.target.value)}
+            placeholder="Optional · at least 12 characters"
+          />
+        </label>
+        <p>
+          {password
+            ? "Keep this password safe. It cannot be recovered."
+            : "Leaving this empty exports unencrypted JSON."}{" "}
+          Enter the same password here before restoring an encrypted file.
+        </p>
+        <p role="status">{message}</p>
         <button
           disabled={disabled}
           className="primary"
@@ -223,84 +247,85 @@ export function Recovery({
           Export backup
         </button>
       </section>
-      <section>
-        <h2>Restore a workspace</h2>
-        <input
-          type="file"
-          aria-label="Choose backup"
-          accept=".json"
-          disabled={disabled}
-          onChange={(ev) => {
-            const f = ev.target.files?.[0];
-            ev.target.value = "";
-            if (f) run(() => inspect(f));
-          }}
-        />
-        <p role="status">{message}</p>
-        {preview && (
-          <div className="picker">
-            <div>
-              <h2>{preview.label}</h2>
-              <p>
-                {preview.data.rows.length} cases ·{" "}
-                {preview.data.profiles?.length || 0} profiles ·{" "}
-                {preview.data.reports.length} Friday reviews
-              </p>
-              <p>
-                Restoring replaces the entire workspace and clears draft notes
-                and pending imports. Export a copy first.
-              </p>
-            </div>
-            <button disabled={disabled} onClick={() => show(null)}>
-              Cancel
-            </button>
-            <button
-              disabled={disabled}
-              className="primary"
-              onClick={async () => {
-                if (await restore(preview.data)) {
-                  show(null);
-                  refresh();
-                  msg("Workspace restored.");
-                }
-              }}
-            >
-              Replace workspace
-            </button>
-          </div>
-        )}
-        {invoke && (
-          <>
-            <h3>Automatic recovery points</h3>
-            <p>
-              The last ten previous saves on this device. These copies share the
-              workspace database.
-            </p>
-            {!points.length && <p>No earlier saves yet.</p>}
-            {points.map(([revision, date]) => (
-              <p key={revision}>
-                <button
-                  disabled={disabled}
-                  onClick={() =>
-                    run(async () =>
-                      show({
-                        label: "Revision " + revision,
-                        data: validate(
-                          JSON.parse(
-                            await invoke("read_recovery", { revision }),
-                          ),
-                        ),
-                      }),
-                    )
+      {!locked && (
+        <section>
+          <h2>Restore a workspace</h2>
+          <input
+            type="file"
+            aria-label="Choose backup"
+            accept=".json"
+            disabled={disabled}
+            onChange={(ev) => {
+              const f = ev.target.files?.[0];
+              ev.target.value = "";
+              if (f) run(() => inspect(f));
+            }}
+          />
+          {preview && (
+            <div className="picker">
+              <div>
+                <h2>{preview.label}</h2>
+                <p>
+                  {preview.data.rows.length} cases ·{" "}
+                  {preview.data.profiles?.length || 0} profiles ·{" "}
+                  {preview.data.reports.length} Friday reviews
+                </p>
+                <p>
+                  Restoring replaces the entire workspace and clears draft notes
+                  and pending imports. Export a copy first.
+                </p>
+              </div>
+              <button disabled={disabled} onClick={() => show(null)}>
+                Cancel
+              </button>
+              <button
+                disabled={disabled}
+                className="primary"
+                onClick={async () => {
+                  if (await restore(preview.data)) {
+                    show(null);
+                    refresh();
+                    msg("Workspace restored.");
                   }
-                >
-                  Preview revision {revision} · {date} UTC
-                </button>
+                }}
+              >
+                Replace workspace
+              </button>
+            </div>
+          )}
+          {invoke && (
+            <>
+              <h3>Automatic recovery points</h3>
+              <p>
+                The last ten previous saves on this device. These copies share
+                the workspace database.
               </p>
-            ))}
-          </>
-        )}
-      </section>
+              {!points.length && <p>No earlier saves yet.</p>}
+              {points.map(([revision, date]) => (
+                <p key={revision}>
+                  <button
+                    disabled={disabled}
+                    onClick={() =>
+                      run(async () =>
+                        show({
+                          label: "Revision " + revision,
+                          data: validate(
+                            JSON.parse(
+                              await invoke("read_recovery", { revision }),
+                            ),
+                          ),
+                        }),
+                      )
+                    }
+                  >
+                    Preview revision {revision} · {date} UTC
+                  </button>
+                </p>
+              ))}
+            </>
+          )}
+        </section>
+      )}
     </>
   );
 }

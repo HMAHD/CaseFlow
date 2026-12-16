@@ -9,3 +9,6 @@ target/
 
 CaseFlow-backup*.json
 *.sqlite-*
+CaseFlow-Issuer*.html
+CaseFlow-*.json
+*.pem
