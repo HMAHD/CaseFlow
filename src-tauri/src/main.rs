@@ -46,7 +46,7 @@ fn save_workspace(app: tauri::AppHandle, revision: i64, payload: String) -> Resu
 
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace, list_recovery, read_recovery, export_backup, export_workbook])
+        .invoke_handler(tauri::generate_handler![load_workspace, save_workspace, list_recovery, read_recovery, export_backup, pick_workbook, export_workbook])
         .run(tauri::generate_context!())
         .expect("Unable to launch CaseFlow");
 }
@@ -106,21 +106,78 @@ fn retains_ten_previous_saves_and_can_undo_a_restore() {
     assert_eq!(previous,"12");
 }
 
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+static SOURCE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+#[tauri::command]
+async fn pick_workbook(app: tauri::AppHandle) -> Result<tauri::ipc::Response, String> {
+    let dir = app.path().app_local_data_dir().map_err(|e| e.to_string())?;
+    let pref = dir.join("last-workbook.txt");
+    let mut picker = rfd::AsyncFileDialog::new().add_filter("Excel", &["xlsx"]);
+    if let Ok(last) = std::fs::read_to_string(&pref) {
+        let path = Path::new(&last);
+        if let Some(parent) = path.parent() {
+            picker = picker.set_directory(parent);
+        }
+        if let Some(name) = path.file_name() {
+            picker = picker.set_file_name(name.to_string_lossy().to_string());
+        }
+    }
+    let Some(file) = picker.pick_file().await else {
+        return Ok(tauri::ipc::Response::new(Vec::<u8>::new()));
+    };
+    let path = file.path();
+    let source = std::fs::read(path).map_err(|e| e.to_string())?;
+    if !source.starts_with(b"PK") { return Err("Select an XLSX workbook".into()); }
+    *SOURCE.lock().map_err(|e| e.to_string())? = Some(path.to_owned());
+    let _ = std::fs::write(pref, path.to_string_lossy().as_bytes());
+    Ok(tauri::ipc::Response::new(source))
+}
+
 #[tauri::command]
 async fn export_workbook(request: tauri::ipc::Request<'_>) -> Result<bool, String> {
-    let bytes = match request.body() {
-        tauri::ipc::InvokeBody::Raw(bytes) => bytes.clone(),
-        _ => return Err("Expected an Excel workbook".into()),
+    let packet = match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) if bytes.len() >= 4 => bytes.clone(),
+        _ => return Err("Expected workbook data".into()),
     };
-    if !bytes.starts_with(b"PK\x03\x04") {
-        return Err("Invalid workbook".into());
-    }
+    let len = u32::from_le_bytes(packet[..4].try_into().unwrap()) as usize;
+    if len > packet.len()-4 { return Err("Incomplete workbook".into()); }
+    let (source, output) = packet[4..].split_at(len);
+    if !output.starts_with(b"PK") { return Err("Invalid export".into()); }
+    let original = SOURCE.lock().map_err(|e|e.to_string())?.clone()
+        .ok_or("Compare the workbook first")?;
     let Some(file) = rfd::AsyncFileDialog::new()
         .set_file_name("CaseFlow-reviewed.xlsx").add_filter("Excel", &["xlsx"])
         .save_file().await else { return Ok(false) };
     let path = file.path().with_extension("xlsx");
-    save_new_workbook(&path, &bytes)?;
+    save_pair(&original, &path, source, output)?;
     Ok(true)
+}
+
+fn save_pair(original: &Path, path: &Path, source: &[u8], output: &[u8]) -> Result<(),String> {
+    if std::fs::read(original).map_err(|e|e.to_string())? != source {
+        return Err("Workbook changed after comparison. Compare again.".into());
+    }
+    if path.exists() { return Err("Choose a new filename.".into()); }
+    save_new_workbook(&path.with_extension("source.xlsx"), source)?;
+    save_new_workbook(path, output)
+}
+
+#[test]
+fn recovery_copy_precedes_export_and_external_changes_stop_it() {
+    let dir=std::env::temp_dir().join(format!("caseflow-pair-{}",std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let original=dir.join("input.xlsx");
+    let output=dir.join("reviewed.xlsx");
+    std::fs::write(&original,b"source").unwrap();
+    assert!(save_pair(&original,&output,b"stale",b"new").is_err());
+    assert!(!output.exists());
+    save_pair(&original,&output,b"source",b"new").unwrap();
+    assert_eq!(std::fs::read(output.with_extension("source.xlsx")).unwrap(),b"source");
+    assert_eq!(std::fs::read(output).unwrap(),b"new");
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 fn save_new_workbook(path: &std::path::Path, bytes: &[u8]) -> Result<(),String> {

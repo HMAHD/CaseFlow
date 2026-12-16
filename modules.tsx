@@ -377,6 +377,24 @@ export function Importer({ data, save, busy }: Props) {
   const [mappingSheet, setSheet] = useState("");
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const source = entries.find((t) => t.sheet === mappingSheet)?.source;
+  const remembered = React.useMemo(() => {
+    if (!source) return {};
+    for (const t of data.rows) {
+      if (!t.excelLink) continue;
+      const link = JSON.parse(t.excelLink);
+      if (
+        link.sheet === mappingSheet &&
+        Object.values(link.columns).every((c) =>
+          Object.hasOwn(source, String(c)),
+        )
+      )
+        return Object.fromEntries(
+          Object.entries(link.columns).filter(([k]) => k in mapFields),
+        ) as Record<string, string>;
+    }
+    return {};
+  }, [source, data.rows, mappingSheet]);
+
   function applyMapping() {
     const fields = Object.entries(mapping).filter(([, v]) => v);
     if (!fields.length || !source) return;
@@ -568,6 +586,11 @@ export function Importer({ data, save, busy }: Props) {
             </select>
             {source && (
               <>
+                {Object.keys(remembered).length > 0 && (
+                  <button onClick={() => setMapping(remembered)}>
+                    Load previous mapping
+                  </button>
+                )}
                 <div className="mapping">
                   {Object.entries(mapFields).map(([k, title]) => (
                     <label key={k}>

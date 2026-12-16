@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 — Proposed preview
+
+- Opt in to appending new app-created cases on supported same-name customer sheets. Copy styles, translate simple row formulas and extend eligible local totals and filter ranges. Complex layouts and occupied rows require review.
+- Desktop remembers the last workbook location, checks for external changes and creates an unencrypted .source.xlsx sibling before saving the reviewed copy.
+- Reuse compatible imported mappings. Track local export attempts separately from SharePoint.
+- Show queued work in navigation and highlight outstanding work in weekly reports.
 ## 0.6.0 — Preview
 
 - Compare existing Excel case cells against local edits and original import values.
