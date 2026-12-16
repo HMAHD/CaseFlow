@@ -12,14 +12,14 @@ export function linkInfo() {
   return null;
 }
 export function connectionStatus(pending: number) {
-  if (localStorage.getItem("writeIntent")) return "Verify previous write";
+  if (localStorage.getItem("writeIntent")) return "Verification needed";
   if (
     localStorage.getItem("linkIssue") ||
     (localStorage.getItem("autoWorkbook") && !linkInfo())
   )
     return "Check workbook";
   if (pending)
-    return pending + " pending · " + (linkInfo() ? "linked" : "offline edits");
+    return pending + " pending · " + (linkInfo() ? "linked" : "unlinked");
   return linkInfo() ? "Workbook linked" : "Disconnected";
 }
 const steps = [
