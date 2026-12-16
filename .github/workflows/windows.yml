@@ -42,7 +42,7 @@ jobs:
           app=src-tauri/target/universal-apple-darwin/release/bundle/macos/CaseFlow.app
           bin="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")"
           lipo -archs "$app/Contents/MacOS/$bin"
-          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/$bin"
+          lipo "$app/Contents/MacOS/$bin" -verify_arch x86_64 arm64
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"
           mkdir staging
