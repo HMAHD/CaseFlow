@@ -1,4 +1,11 @@
-import { Customers, Importer, steps, total, type Profile } from "./modules";
+import {
+  caseKey,
+  Customers,
+  Importer,
+  steps,
+  total,
+  type Profile,
+} from "./modules";
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 const states = ["Pending", "In progress", "Waiting", "Completed"];
@@ -94,6 +101,7 @@ async function load() {
   return initial;
 }
 function App({ initial }: { initial: Data }) {
+  const original = React.useRef<Ticket | null>(null);
   const [data, set] = useState(initial);
   const [client, choose] = useState("");
   const [busy, lock] = useState(false);
@@ -171,6 +179,17 @@ function App({ initial }: { initial: Data }) {
         {pages.map((name, i) => (
           <button
             key={name}
+            title={
+              [
+                "View workload and urgent cases",
+                "Search cases and edit their details",
+                "Prepare meeting notes and save a weekly snapshot",
+                "Open or print a saved Friday review",
+                "Manage contact details and contract hours",
+                "Estimate work across ten activities",
+                "Scan all worksheets and correct flagged cases",
+              ][i]
+            }
             className={page === i ? "active" : ""}
             onClick={() => go(i)}
           >
@@ -195,10 +214,20 @@ function App({ initial }: { initial: Data }) {
             </small>
             <h1>{archive ? "Friday review" : pages[page]}</h1>
           </div>
+          {page === 0 && (
+            <button
+              className="quick"
+              title="Scan every customer sheet in one workbook"
+              onClick={() => go(6)}
+            >
+              Import Excel
+            </button>
+          )}{" "}
           {page < 2 || page === 5 ? (
             <button
               className="primary"
-              onClick={() =>
+              onClick={() => (
+                (original.current = null),
                 e({
                   id: "CF-" + next,
                   title: "",
@@ -211,7 +240,7 @@ function App({ initial }: { initial: Data }) {
                   note: "",
                   closed: "",
                 })
-              }
+              )}
             >
               ＋ New case
             </button>
@@ -219,6 +248,9 @@ function App({ initial }: { initial: Data }) {
             <button onClick={() => go(3)}>Back to archive</button>
           ) : null}
         </header>
+        <div hidden={page !== 6}>
+          <Importer data={data} save={save} busy={busy} />
+        </div>
         {page === 4 ? (
           <Customers
             data={data}
@@ -229,9 +261,7 @@ function App({ initial }: { initial: Data }) {
               choose(c);
             }}
           />
-        ) : page === 6 ? (
-          <Importer data={data} save={save} busy={busy} />
-        ) : page === 3 && !archive ? (
+        ) : page === 6 ? null : page === 3 && !archive ? (
           <section>
             <h2>Saved reviews</h2>
             {!data.reports.length &&
@@ -249,7 +279,20 @@ function App({ initial }: { initial: Data }) {
             {page !== 1 && page !== 5 && (
               <div className="cards">
                 {["Open", ...states].map((s, i) => (
-                  <button disabled={!!archive} key={s} onClick={() => go(1, s)}>
+                  <button
+                    title={
+                      [
+                        "All unfinished cases, including those waiting for a customer",
+                        "Cases awaiting work or a quote",
+                        "Work underway, including testing",
+                        "Waiting for feedback or confirmation",
+                        "All completed cases, regardless of date",
+                      ][i]
+                    }
+                    disabled={!!archive}
+                    key={s}
+                    onClick={() => go(1, s)}
+                  >
                     <i className={"c" + i} />
                     {s}
                     <b>{rows.filter((x) => matches(x, s)).length}</b>
@@ -267,6 +310,7 @@ function App({ initial }: { initial: Data }) {
                     return (
                       <button
                         className="bar"
+                        title={"Show open cases for " + c}
                         key={c}
                         onClick={() => {
                           go(1, "Open");
@@ -314,6 +358,7 @@ function App({ initial }: { initial: Data }) {
                 )}
                 {!archive && (
                   <button
+                    title="Keep this week’s cases and notes in Archive for printing"
                     className="primary"
                     disabled={busy}
                     onClick={async () => {
@@ -353,7 +398,16 @@ function App({ initial }: { initial: Data }) {
                   : weekly
                     ? "Weekly case list"
                     : "Cases"}{" "}
-                ({list.length})
+                ({list.length}){" "}
+                {page === 0 && (
+                  <button
+                    className="help"
+                    aria-label="Why are cases listed here?"
+                    data-tip="Open cases appear here if they are high priority, overdue or unassigned."
+                  >
+                    ?
+                  </button>
+                )}
               </h2>
               {page === 1 && (
                 <>
@@ -397,7 +451,15 @@ function App({ initial }: { initial: Data }) {
                 </thead>
                 <tbody>
                   {list.map((x) => (
-                    <tr key={x.id} onClick={() => !archive && e(x)}>
+                    <tr
+                      key={caseKey(x)}
+                      onClick={() => {
+                        if (!archive) {
+                          original.current = x;
+                          e(x);
+                        }
+                      }}
+                    >
                       <td>
                         <button disabled={!!archive}>{x.id}</button>
                       </td>
@@ -449,7 +511,9 @@ function App({ initial }: { initial: Data }) {
           <form
             onSubmit={async (ev) => {
               ev.preventDefault();
-              const old = rows.find((x) => x.id === edit.id);
+              const old = original.current;
+              if (rows.some((x) => x !== old && caseKey(x) === caseKey(edit)))
+                return alert("That case ID already exists for this customer.");
               const item = {
                 ...edit,
                 customer: edit.customer.trim(),

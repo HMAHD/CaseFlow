@@ -401,3 +401,143 @@ aside {
     margin-top: 20px;
   }
 }
+.quick {
+  margin-left: auto;
+  margin-right: 10px;
+}
+.help {
+  position: relative;
+  border-radius: 50%;
+  padding: 2px 6px;
+  color: #265b9d;
+  font-size: 12px;
+}
+.help:is(:hover, :focus):after {
+  content: attr(data-tip);
+  position: absolute;
+  top: 24px;
+  left: -100px;
+  width: 240px;
+  background: #152f51;
+  color: white;
+  padding: 12px;
+  border-radius: 8px;
+  z-index: 2;
+  line-height: 1.5;
+}
+.picker,
+.tools,
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.picker {
+  background: #eff6ff;
+  border: 1px dashed #9dbcea;
+  padding: 22px;
+  border-radius: 12px;
+  justify-content: space-between;
+}
+.picker h2 {
+  margin-bottom: 7px;
+  overflow-wrap: anywhere;
+}
+.pick {
+  position: relative;
+  cursor: pointer;
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 8px;
+  text-transform: none;
+}
+.pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.pick:focus-within {
+  outline: 3px solid #89b9fd;
+}
+.importer span,
+.picker span {
+  font-size: 13px;
+  color: #48617b;
+}
+.importer [role="status"] {
+  color: #086850;
+  font-weight: 600;
+}
+.tabs button {
+  padding: 11px 15px;
+}
+.tabs strong {
+  font-size: 14px;
+  padding: 3px 7px;
+  background: #edf2f8;
+  border-radius: 6px;
+}
+.tabs button:nth-child(1) strong {
+  background: #dbf5e9;
+  color: #0b6348;
+}
+.tabs button:nth-child(2) strong {
+  background: #fff1d3;
+  color: #994400;
+}
+.tabs button[aria-pressed="true"] {
+  color: #154bb6;
+  border-color: #80abef;
+  background: #f4f8ff;
+}
+.tools {
+  margin: 15px 0 0;
+}
+.tools span {
+  flex: 1;
+  min-width: 180px;
+  line-height: 1.5;
+}
+.scroll {
+  max-height: 42vh;
+  overflow: auto;
+  margin-top: 14px;
+}
+.scroll table {
+  margin: 0;
+}
+.scroll th {
+  position: sticky;
+  top: 0;
+  background: #f4f7fb;
+  z-index: 1;
+}
+.scroll tr {
+  cursor: default;
+}
+.scroll td button {
+  padding: 5px;
+}
+.clip {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.5;
+}
+.wide {
+  grid-column: 1/-1;
+}
+.importer .late {
+  color: #a73e18;
+  font-size: 13px;
+  padding: 0;
+}
+.importer button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

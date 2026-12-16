@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 — Preview
+
+- Scan an entire Excel workbook and correct flagged rows before import.
+- Separate duplicate IDs by customer and filter issues by source sheet or reason.
+- Add dashboard shortcuts, tooltips and reversible bulk exclusions.
+
 ## 0.3.0 — Preview
 
 - Publish verified universal macOS disk images and Windows installers together.
